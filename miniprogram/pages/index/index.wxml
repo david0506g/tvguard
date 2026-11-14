@@ -14,7 +14,7 @@
   </view>
 
   <view class="card">
-    <view class="section-head">
+    <view class="row section-head">
       <view class="title section-title">我的电视</view>
       <view class="head-actions">
         <button class="btn secondary head-btn" bindtap="manageWindows">允许时段</button>
