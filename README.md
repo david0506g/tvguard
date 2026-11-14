@@ -29,7 +29,7 @@ remote/
 
 **自定义部署 → Node.js / Dockerfile**，不要选官方模板作为最终服务。
 
-模板只适合验证 WebSocket/HTTP；我们的服务需要微信登录、绑定码、MySQL、WSS、支付回调，必须自定义部署。
+模板只适合验证 WebSocket/HTTP；我们的服务需要微信登录、绑定码、MySQL、WSS 和广告位配置，必须自定义部署。
 
 ## 二、云托管配置
 
@@ -259,7 +259,7 @@ curl -X POST http://127.0.0.1:8080/api/device/register \
 - 授权最长 720 分钟，设备端还有 24 小时上限；
 - 服务端按 openid 校验设备归属；
 - 生产必须 HTTPS/WSS；
-- 正式收费前在支付回调里校验微信支付订单，再更新 `entitlement_until`；
+- 开通流量主后在小程序 `config.js` 填入 `adUnitId`；不启用收费；
 - 建议加 IP/设备限流、审计日志和数据库备份；
 - 本服务不是小米官方接口，不依赖米家账号。
 
