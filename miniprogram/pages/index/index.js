@@ -39,6 +39,7 @@ function request(path, options = {}) {
 Page({
   data: {
     bindCode: '',
+    manualBindOpen: false,
     devices: [],
     busy: false,
     message: ''
@@ -59,6 +60,10 @@ Page({
 
   onCodeInput(e) {
     this.setData({ bindCode: (e.detail.value || '').toUpperCase() });
+  },
+
+  toggleManualBind() {
+    this.setData({ manualBindOpen: !this.data.manualBindOpen, message: '' });
   },
 
   async loadDevices() {
@@ -94,7 +99,7 @@ Page({
           wx.showToast({ title: '二维码不是电视绑定码', icon: 'none' });
           return;
         }
-        this.setData({ bindCode: code });
+        this.setData({ bindCode: code, manualBindOpen: false });
         this.bindDevice();
       },
       fail: () => {
@@ -113,7 +118,7 @@ Page({
     try {
       await app.login();
       await request('/api/bind', { method: 'POST', data: { code } });
-      this.setData({ bindCode: '', message: '' });
+      this.setData({ bindCode: '', manualBindOpen: false, message: '' });
       wx.showToast({ title: '绑定成功', icon: 'success' });
       await this.loadDevices();
     } catch (e) {

@@ -34,3 +34,10 @@ page {
 .badge { color: #70d7a1; font-size: 24rpx; }
 .badge.off { color: #8ea3b8; }
 .error { color: #ff9b8b; font-size: 26rpx; margin-top: 12rpx; white-space: pre-wrap; }
+
+.manual-link {
+  color: #8ea3b8;
+  font-size: 24rpx;
+  text-align: center;
+  padding: 22rpx 0 8rpx;
+}

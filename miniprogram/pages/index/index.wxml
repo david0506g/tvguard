@@ -1,10 +1,15 @@
 <view class="container">
   <view class="card">
-    <view class="title">电视守护 · 远程授权</view>
-    <view class="muted">把电视上显示的 6 位绑定码填到下面。绑定后即可远程允许观看时间。</view>
-    <input class="input" maxlength="12" placeholder="例如 A7K9Q2" value="{{bindCode}}" bindinput="onCodeInput" />
-    <button class="btn secondary" bindtap="scanBind">扫码绑定</button>
-    <button class="btn" bindtap="bindDevice" loading="{{busy}}">绑定电视</button>
+    <view class="title">绑定电视</view>
+    <view class="muted">在电视「设置 → 远程授权 → 生成绑定码」显示二维码，然后用下面的按钮扫描电视屏幕。</view>
+    <button class="btn" bindtap="scanBind">扫码绑定电视</button>
+    <view class="manual-link" bindtap="toggleManualBind">
+      {{manualBindOpen ? '收起手动输入' : '无法扫码？手动输入绑定码'}}
+    </view>
+    <block wx:if="{{manualBindOpen}}">
+      <input class="input" maxlength="12" placeholder="例如 A7K9Q2" value="{{bindCode}}" bindinput="onCodeInput" />
+      <button class="btn secondary" bindtap="bindDevice" loading="{{busy}}">手动绑定</button>
+    </block>
     <view wx:if="{{message}}" class="error">{{message}}</view>
   </view>
 
