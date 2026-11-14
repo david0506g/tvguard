@@ -69,7 +69,7 @@ else
   exit 1
 fi
 echo "[6/6] apksigner"
-OUT="$DIST/TVGuard-2.1.1.apk"
+OUT="$DIST/TVGuard-2.1.2.apk"
 "$BT/apksigner" sign \
   --ks "$KEYSTORE" --ks-key-alias tvguard \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \

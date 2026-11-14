@@ -542,6 +542,18 @@ async function handle(req, res) {
     return json(res, 200, { ok: true, devices });
   }
 
+  // TV: local changes overwrite the cloud schedule (last writer wins).
+  if (req.method === 'POST' && url.pathname === '/api/device/windows') {
+    const device = await authenticateDevice(req);
+    if (!device) return json(res, 401, { error: 'device unauthorized' });
+    const body = await readJson(req);
+    const windows = normalizeWindows(body.windows);
+    if (!windows) return json(res, 400, { error: 'invalid windows' });
+    const envelope = await makeSchedule(device, windows);
+    const delivered = broadcast(device.device_id, envelope);
+    return json(res, 200, { ok: true, windows, delivered });
+  }
+
   // TV: seed the cloud schedule from local windows on first connection.
   if (req.method === 'POST' && url.pathname === '/api/device/windows/init') {
     const device = await authenticateDevice(req);

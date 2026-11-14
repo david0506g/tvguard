@@ -1,13 +1,13 @@
-# 电视守护 TV Guard 2.1.1
+# 电视守护 TV Guard 2.1.2
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
 - 包名：`com.muyang.tvguard`
-- 版本：`2.1.1 (15)`
+- 版本：`2.1.2 (16)`
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`dist/TVGuard-2.1.1.apk`
-- SHA-256：`bdffdcef2132ca3ab05a0f424b3a9120fa830155b1b0f7e4c90fa8040861133f`
+- APK：`dist/TVGuard-2.1.2.apk`
+- SHA-256：`dfe01f00e63d8e31f64787a78f4729e27f628eb9efe18ec21004d41ff2c6793c`
 - 签名：`release/tvguard-release.jks`，必须保持同一签名升级。
 
 ## 功能
@@ -34,7 +34,7 @@
 - 到期后自动重新上锁；
 - 家长可临时停用电视，停用期间禁止允许时段/远程授权自动解锁；
 - 电视上报今日亮屏、可观看和本次开机时长；
-- 家长可在小程序读取、添加、修改、删除允许时段，签名同步到电视；电视首次连接时会把现有本地时段上报一次，之后电视端只读；
+- 家长可在小程序读取、添加、修改、删除允许时段，签名同步到电视；电视首次连接时会把现有本地时段上报一次；之后手机和电视都能修改，最后一次保存生效；
 - 支付不在 APK 内做，后续放在小程序和云端；
 - 未绑定时不发起任何远程业务请求，不影响本地功能。
 
@@ -42,7 +42,7 @@
 
 ```bash
 adb connect 电视IP:5555
-adb install -r dist/TVGuard-2.1.1.apk
+adb install -r dist/TVGuard-2.1.2.apk
 ```
 
 或使用 `install.sh`。HyperOS 真机需要：
@@ -156,7 +156,7 @@ TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/release/keystore-password.txt \
 输出：
 
 ```text
-dist/TVGuard-2.1.1.apk
+dist/TVGuard-2.1.2.apk
 ```
 
 ## 已验证

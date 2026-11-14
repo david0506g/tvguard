@@ -1,7 +1,7 @@
 <view class="container">
   <view class="card">
     <view class="title">{{deviceName}} · 允许时段</view>
-    <view class="muted">这些时段会同步到电视并覆盖电视本地时段。开始时间晚于结束时间表示跨午夜。</view>
+    <view class="muted">这些时段会同步到电视。电视上修改允许时段也会同步回小程序；最后保存的一方生效。开始时间晚于结束时间表示跨午夜。</view>
 
     <view wx:if="{{loading}}" class="muted" style="margin-top:24rpx;">加载中…</view>
     <view wx:if="{{!loading && !windows.length}}" class="muted" style="margin-top:24rpx;">

@@ -91,19 +91,16 @@ public final class RemoteBindingClient {
         return new Status(bound, response.optString("name", ""));
     }
 
-    /** Seed the cloud with local windows once; the server only stores if none exists. */
+    /** Push local window changes to the cloud; last writer wins. */
     public static void uploadLocalWindows(Context context) throws Exception {
-        if (!Store.isRemoteBound(context) || Store.isRemoteScheduleManaged(context)) {
+        if (!Store.isRemoteBound(context)) {
             return;
         }
         org.json.JSONArray windows = com.muyang.tvguard.TimeWindow.toArray(
                 Store.getLocalWindows(context));
-        if (windows.length() == 0) {
-            return;
-        }
         JSONObject body = new JSONObject();
         body.put("windows", windows);
-        request(context, "POST", "/api/device/windows/init", body, true);
+        request(context, "POST", "/api/device/windows", body, true);
     }
 
     /** Blocking; call from a worker thread. Reports duration only, never content. */
