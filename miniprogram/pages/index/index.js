@@ -47,6 +47,22 @@ Page({
 
   onShow() {
     this.ensureLoginThenLoad();
+    if (this._refreshTimer) clearInterval(this._refreshTimer);
+    this._refreshTimer = setInterval(() => this.loadDevices(), 60_000);
+  },
+
+  onHide() {
+    if (this._refreshTimer) {
+      clearInterval(this._refreshTimer);
+      this._refreshTimer = null;
+    }
+  },
+
+  onUnload() {
+    if (this._refreshTimer) {
+      clearInterval(this._refreshTimer);
+      this._refreshTimer = null;
+    }
   },
 
   async ensureLoginThenLoad() {
@@ -71,17 +87,21 @@ Page({
       await app.login();
       const data = await request('/api/devices');
       const devices = (data.devices || []).map((d) => {
-        let activeGrant = null;
-        if (d.activeGrant) {
-          const end = new Date(d.activeGrant.endAt);
-          const remaining = Math.max(0, d.activeGrant.endAt - Date.now());
-          const minutes = Math.floor(remaining / 60000);
-          activeGrant = {
-            endText: `${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')} ${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}`,
-            remainingText: `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`
-          };
-        }
-        return { ...d, activeGrant };
+        const activeGrant = d.activeGrant ? {
+          endText: formatDate(d.activeGrant.endAt),
+          remainingText: formatDurationMs(Math.max(0, d.activeGrant.endAt - Date.now()))
+        } : null;
+        const pause = d.pause ? {
+          endText: formatDate(d.pause.endAt),
+          remainingText: formatDurationMs(Math.max(0, d.pause.endAt - Date.now()))
+        } : null;
+        const usage = d.usage ? {
+          screenText: formatDurationMs(d.usage.todayScreenMs),
+          unlockedText: formatDurationMs(d.usage.todayUnlockedMs),
+          uptimeText: formatDurationMs(d.usage.uptimeMs),
+          reportedText: formatDateTime(d.usage.reportedAt)
+        } : null;
+        return { ...d, activeGrant, pause, usage };
       });
       this.setData({ devices, message: '' });
     } catch (e) {
@@ -126,6 +146,85 @@ Page({
     } finally {
       this.setData({ busy: false });
     }
+  },
+
+  pauseDevice(e) {
+    const deviceId = e.currentTarget.dataset.id;
+    const deviceName = e.currentTarget.dataset.name || '电视';
+    const durations = [15, 30, 60, 120, 240];
+    const labels = ['15 分钟', '30 分钟', '1 小时', '2 小时', '4 小时', '自定义…'];
+    wx.showActionSheet({
+      itemList: labels,
+      success: (res) => {
+        if (res.tapIndex === labels.length - 1) {
+          this.askCustomPause(deviceId, deviceName);
+          return;
+        }
+        const minutes = durations[res.tapIndex];
+        if (minutes) this.confirmPause(deviceId, deviceName, minutes);
+      }
+    });
+  },
+
+  askCustomPause(deviceId, deviceName) {
+    wx.showModal({
+      title: '自定义停用时长',
+      editable: true,
+      placeholderText: '输入分钟数，1–720',
+      success: (res) => {
+        if (!res.confirm) return;
+        const minutes = parseInt(String(res.content || '').trim(), 10);
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 720) {
+          wx.showToast({ title: '请输入 1–720 的分钟数', icon: 'none' });
+          return;
+        }
+        this.confirmPause(deviceId, deviceName, minutes);
+      }
+    });
+  },
+
+  confirmPause(deviceId, deviceName, minutes) {
+    const label = formatDuration(minutes);
+    wx.showModal({
+      title: '临时停用电视',
+      content: `停用「${deviceName}」${label}？电视会立即上锁，停用期间不会因允许时段或远程授权自动解锁；本地密码仍可手动覆盖。`,
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await app.login();
+          const data = await request(`/api/devices/${deviceId}/pause`, {
+            method: 'POST',
+            data: { minutes, message: `家长临时停用 ${label}` }
+          });
+          wx.showToast({
+            title: data.delivered ? `已停用 ${label}` : '已保存，电视上线后生效',
+            icon: 'none'
+          });
+          await this.loadDevices();
+        } catch (e) {
+          wx.showToast({ title: e.message || '停用失败', icon: 'none' });
+        }
+      }
+    });
+  },
+
+  cancelPause(e) {
+    const deviceId = e.currentTarget.dataset.id;
+    wx.showModal({
+      title: '解除临时停用',
+      content: '确认解除这台电视的临时停用？电视不会自动解锁，需要本地密码或新的授权。',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await app.login();
+          await request(`/api/devices/${deviceId}/pause/cancel`, { method: 'POST' });
+          wx.showToast({ title: '已解除停用', icon: 'success' });
+          await this.loadDevices();
+        } catch (e) {
+          wx.showToast({ title: e.message || '解除失败', icon: 'none' });
+        }
+      }
+    });
   },
 
   grantDevice(e) {
@@ -195,6 +294,27 @@ function parseBindCode(text) {
   if (!match) match = value.match(/[?&]code=([A-Z0-9]{6})/i);
   if (!match) match = value.match(/^([A-Z0-9]{6})$/i);
   return match ? match[1].toUpperCase() : '';
+}
+
+function formatDate(ms) {
+  const d = new Date(ms);
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} `
+    + `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatDateTime(ms) {
+  if (!ms) return '尚未上报';
+  const d = new Date(ms);
+  return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} `
+    + `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatDurationMs(ms) {
+  const minutes = Math.max(0, Math.floor(ms / 60000));
+  if (minutes < 1) return '不足 1 分钟';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h} 小时${m ? ' ' + m + ' 分' : ''}` : `${m} 分钟`;
 }
 
 function formatDuration(minutes) {

@@ -24,6 +24,7 @@ import android.view.WindowManager;
 
 import com.muyang.tvguard.face.FaceActivity;
 import com.muyang.tvguard.remote.RemoteGrantManager;
+import com.muyang.tvguard.remote.RemotePauseManager;
 
 import java.util.Calendar;
 import java.util.HashSet;
@@ -77,14 +78,18 @@ public final class LockActivity extends Activity implements LockView.Host {
             }
             lockView.setOnline(NetworkMonitor.isNetworkAvailable(LockActivity.this));
             lockView.tick();
-            if (!lockView.hasPinInput() && RemoteGrantManager.isActive(LockActivity.this)) {
+            boolean paused = RemotePauseManager.isActive(LockActivity.this);
+            if (!paused && !lockView.hasPinInput()
+                    && RemoteGrantManager.isActive(LockActivity.this)) {
                 finishUnlock("家长临时授权", true);
                 return;
             }
-            maybeAutoFace();
+            if (!paused) {
+                maybeAutoFace();
+            }
             if (!lockView.isBusy() && policy != null) {
                 Calendar calendar = Calendar.getInstance();
-                String reason = policy.autoUnlockReason(calendar);
+                String reason = paused ? null : policy.autoUnlockReason(calendar);
                 if (reason != null && autoUnlockArmedAt == 0L) {
                     autoUnlockArmedAt = now;
                 }

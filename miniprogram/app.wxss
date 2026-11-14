@@ -41,3 +41,30 @@ page {
   text-align: center;
   padding: 22rpx 0 8rpx;
 }
+
+.usage {
+  color: #b8cde0;
+  background: #0a1b2a;
+  border-radius: 12rpx;
+  padding: 14rpx 18rpx;
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+}
+.pause {
+  color: #f3c46b;
+  background: rgba(243, 196, 107, 0.10);
+  border: 1rpx solid rgba(243, 196, 107, 0.28);
+  border-radius: 12rpx;
+  padding: 14rpx 18rpx;
+  margin-top: 14rpx;
+  font-size: 24rpx;
+}
+.actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 8rpx;
+}
+.actions .btn {
+  flex: 1;
+}

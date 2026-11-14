@@ -1,13 +1,13 @@
-# 电视守护 TV Guard 2.0.2
+# 电视守护 TV Guard 2.1.0
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
 - 包名：`com.muyang.tvguard`
-- 版本：`2.0.2 (13)`
+- 版本：`2.1.0 (14)`
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`dist/TVGuard-2.0.2.apk`
-- SHA-256：`23122ac338515d5acf12d0dcb6c2174b995c652216aff8fb23c1b1a59bb545c0`
+- APK：`dist/TVGuard-2.1.0.apk`
+- SHA-256：`9cb9e58323cf0ff3be820c7388f7e093703f067f5d6b9692fa2632329cd16a86`
 - 签名：`release/tvguard-release.jks`，必须保持同一签名升级。
 
 ## 功能
@@ -39,7 +39,7 @@
 
 ```bash
 adb connect 电视IP:5555
-adb install -r dist/TVGuard-2.0.2.apk
+adb install -r dist/TVGuard-2.1.0.apk
 ```
 
 或使用 `install.sh`。HyperOS 真机需要：
@@ -112,7 +112,9 @@ remote/miniprogram/    微信小程序
 - 绑定码一次性、10 分钟有效；
 - 远程服务是公网 HTTP/WSS，当前 `/api/auth/login` 信任微信云托管注入的 `X-WX-OPENID`；正式收费前建议把小程序接口拆到不对外开放的内网服务，或增加来源校验；
 - 远程断线、云服务不可用不影响本地锁屏；
-- 支付/权益尚未接入；`REQUIRE_ENTITLEMENT=0`。
+- 支付/权益尚未接入；`REQUIRE_ENTITLEMENT=0`；
+- 临时停用采用“软停用”：禁止自动解锁，但本地密码/人脸仍可作为家长手动覆盖；
+- 使用统计只上报时长，不采集画面、应用名或观看内容。
 
 ## 权限与隐私
 
@@ -150,7 +152,7 @@ TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/release/keystore-password.txt \
 输出：
 
 ```text
-dist/TVGuard-2.0.2.apk
+dist/TVGuard-2.1.0.apk
 ```
 
 ## 已验证

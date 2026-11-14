@@ -84,6 +84,25 @@ async function initDb() {
     created_at BIGINT NOT NULL,
     KEY idx_device_end (device_id, end_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS device_usage (
+    device_id VARCHAR(64) PRIMARY KEY,
+    boot_at BIGINT NOT NULL DEFAULT 0,
+    uptime_ms BIGINT NOT NULL DEFAULT 0,
+    today_key VARCHAR(8) NOT NULL DEFAULT '',
+    today_screen_ms BIGINT NOT NULL DEFAULT 0,
+    today_unlocked_ms BIGINT NOT NULL DEFAULT 0,
+    reported_at BIGINT NOT NULL DEFAULT 0
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS pauses (
+    pause_id VARCHAR(64) PRIMARY KEY,
+    device_id VARCHAR(64) NOT NULL,
+    payload_b64 TEXT NOT NULL,
+    signature CHAR(64) NOT NULL,
+    start_at BIGINT NOT NULL,
+    end_at BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    KEY idx_device_end (device_id, end_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 }
 
 async function authenticateSession(req) {
@@ -160,6 +179,90 @@ async function makeGrant(device, minutes, message) {
     'INSERT INTO grants (grant_id, device_id, payload_b64, signature, start_at, end_at, created_at) VALUES (?,?,?,?,?,?,?)',
     [grant.grantId, device.device_id, payload, signature, grant.startAt, grant.endAt, issuedAt]);
   return { type: 'grant', payload, signature, grantId: grant.grantId, endAt: grant.endAt };
+}
+
+async function currentUsage(deviceId) {
+  const [rows] = await pool.query('SELECT * FROM device_usage WHERE device_id=? LIMIT 1', [deviceId]);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    bootAt: Number(row.boot_at),
+    uptimeMs: Number(row.uptime_ms),
+    todayKey: row.today_key,
+    todayScreenMs: Number(row.today_screen_ms),
+    todayUnlockedMs: Number(row.today_unlocked_ms),
+    reportedAt: Number(row.reported_at)
+  };
+}
+
+async function saveUsage(deviceId, usage) {
+  await pool.query(
+    `INSERT INTO device_usage (device_id,boot_at,uptime_ms,today_key,today_screen_ms,today_unlocked_ms,reported_at)
+     VALUES (?,?,?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE boot_at=VALUES(boot_at),uptime_ms=VALUES(uptime_ms),today_key=VALUES(today_key),
+       today_screen_ms=VALUES(today_screen_ms),today_unlocked_ms=VALUES(today_unlocked_ms),reported_at=VALUES(reported_at)`,
+    [deviceId,
+      Math.max(0, Number(usage.bootAt) || 0),
+      Math.max(0, Number(usage.uptimeMs) || 0),
+      String(usage.todayKey || '').slice(0, 8),
+      Math.max(0, Number(usage.todayScreenMs) || 0),
+      Math.max(0, Number(usage.todayUnlockedMs) || 0),
+      now()]);
+}
+
+async function currentPause(deviceId) {
+  const [rows] = await pool.query(
+    'SELECT * FROM pauses WHERE device_id=? AND end_at > ? ORDER BY end_at DESC LIMIT 1',
+    [deviceId, now()]);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    type: 'pause',
+    payload: row.payload_b64,
+    signature: row.signature,
+    pauseId: row.pause_id,
+    endAt: Number(row.end_at)
+  };
+}
+
+async function makePause(device, minutes, message) {
+  const issuedAt = now();
+  const payload = {
+    v: 1,
+    kind: 'pause',
+    pauseId: crypto.randomUUID(),
+    deviceId: device.device_id,
+    issuedAt,
+    startAt: issuedAt,
+    endAt: issuedAt + minutes * 60_000,
+    minutes,
+    message: String(message || '家长临时停用').slice(0, 200)
+  };
+  const bytes = Buffer.from(JSON.stringify(payload), 'utf8');
+  const payloadB64 = bytes.toString('base64');
+  const signature = crypto.createHmac('sha256', device.device_secret).update(bytes).digest('hex');
+  await pool.query(
+    'INSERT INTO pauses (pause_id,device_id,payload_b64,signature,start_at,end_at,created_at) VALUES (?,?,?,?,?,?,?)',
+    [payload.pauseId, device.device_id, payloadB64, signature, payload.startAt, payload.endAt, issuedAt]);
+  return { type: 'pause', payload: payloadB64, signature, pauseId: payload.pauseId, endAt: payload.endAt };
+}
+
+function makeResume(device) {
+  const payload = {
+    v: 1,
+    kind: 'resume',
+    pauseId: '',
+    deviceId: device.device_id,
+    issuedAt: now()
+  };
+  const bytes = Buffer.from(JSON.stringify(payload), 'utf8');
+  return {
+    type: 'resume',
+    payload: bytes.toString('base64'),
+    signature: crypto.createHmac('sha256', device.device_secret).update(bytes).digest('hex'),
+    pauseId: '',
+    endAt: now()
+  };
 }
 
 function httpsJson(url) {
@@ -287,6 +390,8 @@ async function handle(req, res) {
     const device = await authenticateDevice(req);
     if (!device) return json(res, 401, { error: 'device unauthorized' });
     const grant = await currentGrant(device.device_id);
+    const usage = await currentUsage(device.device_id);
+    const pause = await currentPause(device.device_id);
     return json(res, 200, {
       ok: true,
       bound: Number(device.bound_at) > 0,
@@ -294,8 +399,19 @@ async function handle(req, res) {
       name: device.name,
       entitlementUntil: Number(device.entitlement_until),
       wsUrl: PUBLIC_WSS_URL,
-      grant
+      grant,
+      usage,
+      pause
     });
+  }
+
+  // TV: report aggregate usage telemetry (no content, no app names).
+  if (req.method === 'POST' && url.pathname === '/api/device/telemetry') {
+    const device = await authenticateDevice(req);
+    if (!device) return json(res, 401, { error: 'device unauthorized' });
+    const body = await readJson(req);
+    await saveUsage(device.device_id, body || {});
+    return json(res, 200, { ok: true });
   }
 
   // Mini program: exchange wx.login code for an API session.
@@ -351,16 +467,56 @@ async function handle(req, res) {
     const devices = [];
     for (const row of rows) {
       const active = await currentGrant(row.device_id);
+      const usage = await currentUsage(row.device_id);
+      const pause = await currentPause(row.device_id);
       devices.push({
         deviceId: row.device_id,
         name: row.name,
         online: (online.get(row.device_id) || new Set()).size > 0,
         lastSeen: Number(row.last_seen),
         entitlementUntil: Number(row.entitlement_until),
-        activeGrant: active ? { grantId: active.grantId, endAt: active.endAt } : null
+        activeGrant: active ? { grantId: active.grantId, endAt: active.endAt } : null,
+        usage: usage || null,
+        pause: pause ? { pauseId: pause.pauseId, endAt: pause.endAt } : null
       });
     }
     return json(res, 200, { ok: true, devices });
+  }
+
+  // Mini program: temporarily pause watching.
+  const pauseMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9_-]{8,64})\/pause$/);
+  if (req.method === 'POST' && pauseMatch) {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const deviceId = pauseMatch[1];
+    const [rows] = await pool.query('SELECT * FROM devices WHERE device_id=? AND openid=? LIMIT 1',
+      [deviceId, session.openid]);
+    const device = rows[0];
+    if (!device) return json(res, 404, { error: 'device not found' });
+    if (REQUIRE_ENTITLEMENT && Number(device.entitlement_until) < now()) {
+      return json(res, 402, { error: 'remote entitlement expired' });
+    }
+    const body = await readJson(req);
+    const minutes = Math.max(1, Math.min(MAX_GRANT_MINUTES, Number(body.minutes) || 60));
+    const message = String(body.message || '家长临时停用').slice(0, 200);
+    const envelope = await makePause(device, minutes, message);
+    const delivered = broadcast(deviceId, envelope);
+    return json(res, 200, { ok: true, pauseId: envelope.pauseId, endAt: envelope.endAt, delivered });
+  }
+
+  const pauseCancelMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9_-]{8,64})\/pause\/cancel$/);
+  if (req.method === 'POST' && pauseCancelMatch) {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const deviceId = pauseCancelMatch[1];
+    const [rows] = await pool.query('SELECT * FROM devices WHERE device_id=? AND openid=? LIMIT 1',
+      [deviceId, session.openid]);
+    const device = rows[0];
+    if (!device) return json(res, 404, { error: 'device not found' });
+    const envelope = makeResume(device);
+    await pool.query('DELETE FROM pauses WHERE device_id=?', [deviceId]);
+    const delivered = broadcast(deviceId, envelope);
+    return json(res, 200, { ok: true, delivered });
   }
 
   // Mini program: grant a temporary unlock.
@@ -423,6 +579,8 @@ wss.on('connection', ws => {
       send(ws, { type: 'hello', v: 1, serverTime: now() });
       const grant = await currentGrant(deviceId);
       if (grant) send(ws, grant);
+      const pause = await currentPause(deviceId);
+      if (pause) send(ws, pause);
       console.log(`device online ${deviceId}; connections=${online.get(deviceId).size}`);
     } catch (e) {
       console.error('ws auth failed', e);

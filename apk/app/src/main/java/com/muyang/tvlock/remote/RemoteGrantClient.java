@@ -211,6 +211,16 @@ public final class RemoteGrantClient {
                 }
                 return;
             }
+            if ("pause".equals(type)) {
+                RemotePauseManager.handlePauseEnvelope(appContext,
+                        object.optString("payload", ""), object.optString("signature", ""));
+                return;
+            }
+            if ("resume".equals(type)) {
+                RemotePauseManager.handleResumeEnvelope(appContext,
+                        object.optString("payload", ""), object.optString("signature", ""));
+                return;
+            }
             if ("grant".equals(type)) {
                 boolean ok = RemoteGrantManager.handleEnvelope(appContext,
                         object.optString("payload", ""), object.optString("signature", ""));

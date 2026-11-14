@@ -74,7 +74,9 @@ mysql -h ... -u ... -p tvguard < remote/cloud/sql/schema.sql
 
 - `devices`：设备、绑定码、设备令牌哈希、每设备签名密钥、openid、权益到期；
 - `sessions`：小程序登录会话；
-- `grants`：临时授权载荷和签名。
+- `grants`：临时授权载荷和签名；
+- `device_usage`：今日亮屏/可观看/本次开机时长，全部是聚合时长；
+- `pauses`：临时停用载荷和签名。
 
 ### WebSocket 实例数
 

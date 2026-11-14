@@ -91,6 +91,16 @@ public final class RemoteBindingClient {
         return new Status(bound, response.optString("name", ""));
     }
 
+    /** Blocking; call from a worker thread. Reports duration only, never content. */
+    public static void reportUsage(Context context) throws Exception {
+        if (!Store.isRemoteBound(context)) {
+            return;
+        }
+        JSONObject body = UsageTracker.tick(context).toJson();
+        request(context, "POST", "/api/device/telemetry", body, true);
+        UsageTracker.markReported(context);
+    }
+
     private static JSONObject request(Context context, String method, String path,
                                       JSONObject body, boolean deviceAuth) throws Exception {
         String base = RemoteConfig.apiBase(context);

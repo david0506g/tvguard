@@ -17,12 +17,15 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import java.util.Calendar;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.view.Display;
 import android.util.Log;
 
 import com.muyang.tvguard.revival.GuardRepair;
 import com.muyang.tvguard.remote.RemoteGrantClient;
 import com.muyang.tvguard.remote.RemoteGrantManager;
+import com.muyang.tvguard.remote.RemotePauseManager;
 
 
 /** Keeps the boot lock armed, enforces the local schedule, and re-launches the mask. */
@@ -39,6 +42,7 @@ public final class GuardService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private BroadcastReceiver screenReceiver;
     private BroadcastReceiver grantReceiver;
+    private BroadcastReceiver pauseReceiver;
     private DisplayManager displayManager;
     private DisplayManager.DisplayListener displayListener;
     private int lastDisplayState = Display.STATE_UNKNOWN;
@@ -48,6 +52,8 @@ public final class GuardService extends Service {
     private boolean foregroundStarted;
     private boolean receiversRegistered;
     private boolean grantReceiverRegistered;
+    private boolean pauseReceiverRegistered;
+    private ExecutorService telemetryExecutor;
     private int lastNotificationHash;
 
     private final Runnable grantWatchRunnable = new Runnable() {
@@ -64,7 +70,16 @@ public final class GuardService extends Service {
                     scheduleLaunch(150);
                 }
             }
+            if (RemotePauseManager.expireIfNeeded(GuardService.this)) {
+                updateNotification();
+            }
+            if (RemotePauseManager.isActive(GuardService.this)
+                    && Store.isLocked(GuardService.this)
+                    && isScreenInteractive()) {
+                scheduleLaunch(250);
+            }
             if (RemoteGrantManager.isActive(GuardService.this)
+                    && !RemotePauseManager.isActive(GuardService.this)
                     && Store.isLocked(GuardService.this)
                     && isScreenInteractive()) {
                 // The lock screen observes the active grant and dismisses itself.
@@ -130,6 +145,11 @@ public final class GuardService extends Service {
                 if (!App.isAccessibilityServiceAlive()) {
                     GuardRepair.ensureAccessibility(GuardService.this);
                 }
+                UsageTracker.tick(GuardService.this);
+                if (Store.isRemoteBound(GuardService.this)
+                        && UsageTracker.isReportDue(GuardService.this)) {
+                    reportUsage();
+                }
             }
             handler.postDelayed(this, 60_000L);
         }
@@ -173,7 +193,15 @@ public final class GuardService extends Service {
         }
         registerScreenReceiver();
         registerGrantReceiver();
+        registerPauseReceiver();
         registerDisplayListener();
+        telemetryExecutor = Executors.newSingleThreadExecutor();
+        if (Store.isProvisioned(this)) {
+            UsageTracker.tick(this);
+            if (Store.isRemoteBound(this) && UsageTracker.isReportDue(this)) {
+                reportUsage();
+            }
+        }
         handler.post(periodicRunnable);
         handler.post(windowWatchRunnable);
         handler.post(grantWatchRunnable);
@@ -186,6 +214,10 @@ public final class GuardService extends Service {
         if (!Store.isProvisioned(this)) {
             stopSelf();
             return;
+        }
+        if (RemotePauseManager.isActive(this) && !Store.isLocked(this)) {
+            Store.markLocked(this, "家长临时停用");
+            WatchdogReceiver.schedule(this, 10 * 60_000L);
         }
         if (Store.isLocked(this)) {
             scheduleLaunch(600);
@@ -249,7 +281,9 @@ public final class GuardService extends Service {
         } else {
             WindowEndReceiver.cancel(this);
         }
-        boolean remoteWatch = Store.isRemoteBound(this) || RemoteGrantManager.isActive(this);
+        boolean remoteWatch = Store.isRemoteBound(this)
+                || RemoteGrantManager.isActive(this)
+                || RemotePauseManager.isActive(this);
         if ((Store.isRelockOnScreenOff(this) || windowWatch || remoteWatch)
                 && Store.isProvisioned(this)) {
             // Stay foreground so a Xiaomi fast-standby/off->on transition can re-arm the lock,
@@ -319,6 +353,16 @@ public final class GuardService extends Service {
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         RemoteGrantClient.stop(this);
+        if (telemetryExecutor != null) {
+            telemetryExecutor.shutdownNow();
+            telemetryExecutor = null;
+        }
+        if (pauseReceiverRegistered && pauseReceiver != null) {
+            try {
+                unregisterReceiver(pauseReceiver);
+            } catch (Exception ignored) {
+            }
+        }
         if (grantReceiverRegistered && grantReceiver != null) {
             try {
                 unregisterReceiver(grantReceiver);
@@ -375,6 +419,54 @@ public final class GuardService extends Service {
             grantReceiverRegistered = true;
         } catch (Exception e) {
             Log.w(TAG, "Grant receiver registration failed", e);
+        }
+    }
+
+    private void registerPauseReceiver() {
+        pauseReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null || !RemotePauseManager.ACTION_PAUSE_UPDATED.equals(intent.getAction())) {
+                    return;
+                }
+                updateNotification();
+                if (RemotePauseManager.isActive(context)) {
+                    Store.markLocked(context, "家长临时停用");
+                    WatchdogReceiver.schedule(context, 10 * 60_000L);
+                    scheduleLaunch(150);
+                    Log.i(TAG, "Temporary pause active; lock requested");
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(RemotePauseManager.ACTION_PAUSE_UPDATED);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(pauseReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(pauseReceiver, filter);
+            }
+            pauseReceiverRegistered = true;
+        } catch (Exception e) {
+            Log.w(TAG, "Pause receiver registration failed", e);
+        }
+    }
+
+    private void reportUsage() {
+        ExecutorService executor = telemetryExecutor;
+        if (executor == null || executor.isShutdown()) {
+            return;
+        }
+        try {
+            executor.execute(() -> {
+                try {
+                    RemoteBindingClient.reportUsage(GuardService.this);
+                } catch (Exception e) {
+                    Log.w(TAG, "Usage report failed", e);
+                    UsageTracker.markReported(GuardService.this);
+                }
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "Usage report scheduling failed", e);
         }
     }
 
