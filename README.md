@@ -188,6 +188,42 @@ X-Device-Id: tv-...
 
 电视验签、校验设备 ID、时间窗，然后解锁；到期重锁。
 
+## 四之一、小程序调用方式
+
+`remote/miniprogram/app.js` 使用微信云托管原生调用：
+
+```js
+wx.cloud.init({ env: config.env, traceUser: true });
+wx.cloud.callContainer({
+  config: { env: config.env },
+  path: '/api/auth/login',
+  method: 'POST',
+  header: {
+    'X-WX-SERVICE': config.service,
+    'content-type': 'application/json'
+  },
+  data: { code: res.code }
+});
+```
+
+`config.js`：
+
+```js
+module.exports = {
+  env: 'your-cloud-env-id',
+  service: 'your-cloud-service'
+};
+```
+
+服务端 `/api/auth/login` 优先使用：
+
+```text
+X-WX-OPENID
+X-WX-UNIONID
+```
+
+只有没有这些请求头时才回退到 `jscode2session`。所以云托管没有公网出口时，小程序登录仍可工作。
+
 ## 五、本地调试
 
 没有微信 AppID 时：
