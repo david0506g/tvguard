@@ -212,7 +212,7 @@ Page({
     const deviceId = e.currentTarget.dataset.id;
     wx.showModal({
       title: '解除临时停用',
-      content: '确认解除这台电视的临时停用？电视不会自动解锁，需要本地密码或新的授权。',
+      content: '确认解除这台电视的临时停用？解除后会恢复原来的允许时段/远程授权策略。',
       success: async (res) => {
         if (!res.confirm) return;
         try {
