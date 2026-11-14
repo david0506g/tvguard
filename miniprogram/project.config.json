@@ -1,5 +1,5 @@
 {
-  "description": "TV Guard remote grant mini program",
+  "description": "护苗屏锁 · 电视守护远程控制",
   "packOptions": { "ignore": [] },
   "setting": {
     "urlCheck": false,
@@ -10,6 +10,6 @@
   },
   "compileType": "miniprogram",
   "appid": "wx0a865abff4535754",
-  "projectname": "tvguard-mini",
+  "projectname": "humiao-pinglock",
   "miniprogramRoot": "./"
 }

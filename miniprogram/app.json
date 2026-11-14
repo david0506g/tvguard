@@ -4,7 +4,7 @@
     "pages/windows/windows"
   ],
   "window": {
-    "navigationBarTitleText": "电视守护",
+    "navigationBarTitleText": "护苗屏锁",
     "navigationBarBackgroundColor": "#07111f",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#07111f"

@@ -1,6 +1,6 @@
 <view class="container">
   <view class="card">
-    <view class="title">电视守护 · 远程控制</view>
+    <view class="title">护苗屏锁 · 远程控制</view>
     <view class="muted">扫码绑定新电视。绑定后可以远程控制电视：临时允许/禁止、管理允许时段、查看使用时长。</view>
     <button class="btn" bindtap="scanBind">扫码绑定新电视</button>
     <view class="manual-link" bindtap="toggleManualBind">
