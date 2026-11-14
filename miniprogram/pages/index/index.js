@@ -84,6 +84,25 @@ Page({
     }
   },
 
+  scanBind() {
+    wx.scanCode({
+      onlyFromCamera: true,
+      scanType: ['qrCode'],
+      success: (res) => {
+        const code = parseBindCode(res.result || '');
+        if (!code) {
+          wx.showToast({ title: '二维码不是电视绑定码', icon: 'none' });
+          return;
+        }
+        this.setData({ bindCode: code });
+        this.bindDevice();
+      },
+      fail: () => {
+        wx.showToast({ title: '未完成扫码', icon: 'none' });
+      }
+    });
+  },
+
   async bindDevice() {
     const code = (this.data.bindCode || '').trim().toUpperCase();
     if (!code) {
@@ -164,6 +183,14 @@ Page({
     });
   }
 });
+
+function parseBindCode(text) {
+  const value = String(text || '').trim();
+  let match = value.match(/TVGUARD[-:]BIND[:=]([A-Z0-9]{6})/i);
+  if (!match) match = value.match(/[?&]code=([A-Z0-9]{6})/i);
+  if (!match) match = value.match(/^([A-Z0-9]{6})$/i);
+  return match ? match[1].toUpperCase() : '';
+}
 
 function formatDuration(minutes) {
   if (minutes < 60) return `${minutes} 分钟`;
