@@ -1,8 +1,8 @@
 <view class="container">
   <view class="card">
-    <view class="title">绑定电视</view>
-    <view class="muted">在电视「设置 → 远程授权 → 生成绑定码」显示二维码，然后用下面的按钮扫描电视屏幕。</view>
-    <button class="btn" bindtap="scanBind">扫码绑定电视</button>
+    <view class="title">电视守护 · 远程控制</view>
+    <view class="muted">扫码绑定新电视。绑定后可以远程控制电视：临时允许/禁止、管理允许时段、查看使用时长。</view>
+    <button class="btn" bindtap="scanBind">扫码绑定新电视</button>
     <view class="manual-link" bindtap="toggleManualBind">
       {{manualBindOpen ? '收起手动输入' : '无法扫码？手动输入绑定码'}}
     </view>
@@ -14,9 +14,12 @@
   </view>
 
   <view class="card">
-    <view class="row">
-      <view class="title" style="font-size:32rpx;margin:0;">我的电视</view>
-      <button class="btn secondary" size="mini" bindtap="loadDevices">刷新</button>
+    <view class="section-head">
+      <view class="title section-title">我的电视</view>
+      <view class="head-actions">
+        <button class="btn secondary head-btn" bindtap="manageWindows">允许时段</button>
+        <button class="btn secondary head-btn" bindtap="loadDevices">刷新</button>
+      </view>
     </view>
     <view wx:if="{{!devices.length}}" class="muted" style="margin-top:20rpx;">
       还没有绑定电视。请在电视「设置 → 远程授权」生成绑定码。
@@ -31,21 +34,18 @@
         <view>本次开机 {{item.usage.uptimeText}}</view>
       </view>
       <view class="pause" wx:if="{{item.pause}}">
-        家长临时停用至 {{item.pause.endText}}，剩余 {{item.pause.remainingText}}
+        <text>家长临时禁止至 {{item.pause.endText}}，剩余 {{item.pause.remainingText}}</text>
+        <text class="unpause" data-id="{{item.deviceId}}" bindtap="cancelPause">解除禁止</text>
       </view>
       <view class="muted" wx:if="{{item.activeGrant}}">
         当前授权至 {{item.activeGrant.endText}}，剩余 {{item.activeGrant.remainingText}}
       </view>
       <view class="muted" wx:elif="{{!item.pause}}">当前无临时授权</view>
       <view class="actions">
-        <button wx:if="{{item.pause}}" class="btn secondary" size="mini"
-                data-id="{{item.deviceId}}" bindtap="cancelPause">解除停用</button>
-        <button wx:else class="btn secondary" size="mini"
-                data-id="{{item.deviceId}}" data-name="{{item.name}}" bindtap="pauseDevice">临时停用</button>
-        <button class="btn secondary" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
-                bindtap="openWindows">允许时段</button>
-        <button class="btn" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
-                bindtap="grantDevice">下发授权</button>
+        <button class="btn deny" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
+                bindtap="pauseDevice">临时禁止</button>
+        <button class="btn allow" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
+                bindtap="grantDevice">临时允许</button>
       </view>
     </view>
   </view>

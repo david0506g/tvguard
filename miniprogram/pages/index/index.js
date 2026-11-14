@@ -148,12 +148,34 @@ Page({
     }
   },
 
-  openWindows(e) {
-    const deviceId = e.currentTarget.dataset.id;
-    const name = e.currentTarget.dataset.name || '电视';
-    wx.navigateTo({
-      url: `/pages/windows/windows?deviceId=${encodeURIComponent(deviceId)}&name=${encodeURIComponent(name)}`
+  manageWindows() {
+    const devices = this.data.devices || [];
+    if (!devices.length) {
+      wx.showToast({ title: '先绑定电视', icon: 'none' });
+      return;
+    }
+    if (devices.length === 1) {
+      const d = devices[0];
+      this.openWindowsFor(d.deviceId, d.name);
+      return;
+    }
+    wx.showActionSheet({
+      itemList: devices.map((d) => d.name || d.deviceId),
+      success: (res) => {
+        const d = devices[res.tapIndex];
+        if (d) this.openWindowsFor(d.deviceId, d.name);
+      }
     });
+  },
+
+  openWindowsFor(deviceId, name) {
+    wx.navigateTo({
+      url: `/pages/windows/windows?deviceId=${encodeURIComponent(deviceId)}&name=${encodeURIComponent(name || '电视')}`
+    });
+  },
+
+  openWindows(e) {
+    this.openWindowsFor(e.currentTarget.dataset.id, e.currentTarget.dataset.name);
   },
 
   pauseDevice(e) {
@@ -176,7 +198,7 @@ Page({
 
   askCustomPause(deviceId, deviceName) {
     wx.showModal({
-      title: '自定义停用时长',
+      title: '自定义禁止时长',
       editable: true,
       placeholderText: '输入分钟数，1–720',
       success: (res) => {
@@ -194,23 +216,23 @@ Page({
   confirmPause(deviceId, deviceName, minutes) {
     const label = formatDuration(minutes);
     wx.showModal({
-      title: '临时停用电视',
-      content: `停用「${deviceName}」${label}？电视会立即上锁，停用期间不会因允许时段或远程授权自动解锁；本地密码仍可手动覆盖。`,
+      title: '临时禁止电视',
+      content: `禁止「${deviceName}」观看 ${label}？电视会立即上锁，禁止期间不会因允许时段或远程授权自动解锁；本地密码仍可手动覆盖。`,
       success: async (res) => {
         if (!res.confirm) return;
         try {
           await app.login();
           const data = await request(`/api/devices/${deviceId}/pause`, {
             method: 'POST',
-            data: { minutes, message: `家长临时停用 ${label}` }
+            data: { minutes, message: `家长临时禁止 ${label}` }
           });
           wx.showToast({
-            title: data.delivered ? `已停用 ${label}` : '已保存，电视上线后生效',
+            title: data.delivered ? `已禁止 ${label}` : '已保存，电视上线后生效',
             icon: 'none'
           });
           await this.loadDevices();
         } catch (e) {
-          wx.showToast({ title: e.message || '停用失败', icon: 'none' });
+          wx.showToast({ title: e.message || '禁止失败', icon: 'none' });
         }
       }
     });
@@ -219,14 +241,14 @@ Page({
   cancelPause(e) {
     const deviceId = e.currentTarget.dataset.id;
     wx.showModal({
-      title: '解除临时停用',
-      content: '确认解除这台电视的临时停用？解除后会恢复原来的允许时段/远程授权策略。',
+      title: '解除临时禁止',
+      content: '确认解除这台电视的临时禁止？解除后会恢复原来的允许时段/远程授权策略。',
       success: async (res) => {
         if (!res.confirm) return;
         try {
           await app.login();
           await request(`/api/devices/${deviceId}/pause/cancel`, { method: 'POST' });
-          wx.showToast({ title: '已解除停用', icon: 'success' });
+          wx.showToast({ title: '已解除禁止', icon: 'success' });
           await this.loadDevices();
         } catch (e) {
           wx.showToast({ title: e.message || '解除失败', icon: 'none' });
@@ -238,6 +260,29 @@ Page({
   grantDevice(e) {
     const deviceId = e.currentTarget.dataset.id;
     const deviceName = e.currentTarget.dataset.name || '电视';
+    const device = (this.data.devices || []).find((d) => d.deviceId === deviceId);
+    if (device && device.pause) {
+      wx.showModal({
+        title: '当前处于临时禁止',
+        content: '临时允许会先解除禁止，再下发授权。是否继续？',
+        success: async (res) => {
+          if (!res.confirm) return;
+          try {
+            await app.login();
+            await request(`/api/devices/${deviceId}/pause/cancel`, { method: 'POST' });
+            await this.loadDevices();
+            this.chooseGrantDuration(deviceId, deviceName);
+          } catch (err) {
+            wx.showToast({ title: err.message || '解除禁止失败', icon: 'none' });
+          }
+        }
+      });
+      return;
+    }
+    this.chooseGrantDuration(deviceId, deviceName);
+  },
+
+  chooseGrantDuration(deviceId, deviceName) {
     const durations = [30, 60, 120, 240, 480];
     const labels = ['30 分钟', '1 小时', '2 小时', '4 小时', '8 小时', '自定义…'];
     wx.showActionSheet({

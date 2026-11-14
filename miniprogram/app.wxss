@@ -68,3 +68,40 @@ page {
 .actions .btn {
   flex: 1;
 }
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.section-title {
+  font-size: 32rpx;
+  margin: 0;
+  flex: 1;
+}
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-left: auto;
+}
+.head-btn {
+  margin-top: 0;
+  padding: 0 20rpx;
+  font-size: 24rpx;
+  line-height: 58rpx;
+}
+.btn.deny {
+  background: #ff9b8b;
+  color: #2a1512;
+}
+.btn.allow {
+  background: #70d7a1;
+  color: #10231a;
+}
+.unpause {
+  color: #ffd28a;
+  margin-left: 16rpx;
+  text-decoration: underline;
+}
