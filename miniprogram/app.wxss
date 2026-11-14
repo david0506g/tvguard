@@ -128,3 +128,26 @@ page {
   margin-left: 16rpx;
   text-decoration: underline;
 }
+
+.ad-card {
+  margin-top: 8rpx;
+  margin-bottom: 22rpx;
+  background: #102337;
+  border: 1rpx solid #2a4056;
+  border-radius: 18rpx;
+  overflow: hidden;
+}
+.ad-placeholder {
+  padding: 26rpx 20rpx;
+  text-align: center;
+}
+.ad-label {
+  color: #6c8196;
+  font-size: 22rpx;
+  letter-spacing: 0.16em;
+}
+.ad-hint {
+  color: #53687d;
+  font-size: 22rpx;
+  margin-top: 8rpx;
+}

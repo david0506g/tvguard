@@ -42,7 +42,9 @@ Page({
     manualBindOpen: false,
     devices: [],
     busy: false,
-    message: ''
+    message: '',
+    adUnitId: config.adUnitId || '',
+    adError: false
   },
 
   onShow() {
@@ -72,6 +74,10 @@ Page({
     } catch (e) {
       this.setData({ message: e.message || '登录失败' });
     }
+  },
+
+  onAdError() {
+    this.setData({ adError: true });
   },
 
   onCodeInput(e) {

@@ -5,7 +5,7 @@
 - 家长在小程序里用绑定码绑定电视；
 - 小程序选择授权时长（30 分钟、1/2/4/8 小时或自定义分钟数），云托管生成签名临时授权；
 - 电视通过 `wss://` 接收，自动解锁，到期自动重新上锁；
-- 支付后续接入小程序和云端权益，APK 不做支付；
+- 当前不收费，使用微信小程序官方广告位创收；APK 不做支付；
 - 最终 TV Guard 仍是一个 APK，远程模块和内建本地模式合并。
 
 ## 目录
@@ -59,7 +59,7 @@ REQUIRE_ENTITLEMENT=0
 - `MYSQL_URL` 必须使用腾讯云 MySQL 或云托管可访问的 MySQL；
 - `WX_SECRET` 只放云托管环境变量，绝不放进小程序；
 - `PUBLIC_WSS_URL` 必须是外部可访问的 WSS 地址；
-- 支付/权益完成前 `REQUIRE_ENTITLEMENT=0`；上线收费后设为 `1`，并在支付回调中更新 `devices.entitlement_until`；
+- 当前 `REQUIRE_ENTITLEMENT=0`；旧的权益字段保留，但本版本不收费、不启用；
 - 生产环境 `MOCK_WECHAT=0`。
 
 ### 数据库
@@ -268,3 +268,17 @@ curl -X POST http://127.0.0.1:8080/api/device/register \
 最终 APK 会读取 `remote_config.properties` 的云托管域名，启动绑定码流程，保存设备 token/secret，连接 `wss://`。不再要求用户手动输入设备 ID 或 Token；本地模式不联网。
 
 当前仓库的 `TVGuard-1.4.1-local.apk` 是本地回归包；合并远程模块后的统一 APK 将沿用同一包名和签名，只安装一次。
+
+## 广告位
+
+小程序底部使用微信官方 `<ad>` 组件，不自定义广告内容。
+
+1. 小程序后台满足条件后开通「流量主」；
+2. 创建 banner 广告位，得到 `adunit-...`；
+3. 填入 `miniprogram/config.js`：
+
+```js
+adUnitId: 'adunit-xxxxxxxx'
+```
+
+未填写时开发环境显示占位，不会请求广告。广告组件加载失败会自动隐藏。
