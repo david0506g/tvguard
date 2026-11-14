@@ -7,6 +7,7 @@ module.exports = {
   // 仅作为非云托管环境（wx.request）的备用地址；正常云托管流程不会使用。
   apiBase: 'https://tv.example.com',
 
-  // 微信公众平台 → 流量主 → 广告位管理，创建 banner 广告位后填入。
+  // 暂不启用广告：留空时显示占位，不请求广告。
+  // 小程序发布并满足微信流量主条件后，创建 banner 广告位并填入。
   adUnitId: ''
 };

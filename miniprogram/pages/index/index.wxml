@@ -54,7 +54,6 @@
     <ad wx:if="{{adUnitId}}" unit-id="{{adUnitId}}" binderror="onAdError"></ad>
     <view wx:else class="ad-placeholder">
       <view class="ad-label">广告位</view>
-      <view class="ad-hint">开通微信流量主后，在 config.js 填入 adUnitId</view>
     </view>
   </view>
 

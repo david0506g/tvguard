@@ -138,7 +138,10 @@ page {
   overflow: hidden;
 }
 .ad-placeholder {
-  padding: 26rpx 20rpx;
+  min-height: 100rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
 }
 .ad-label {
