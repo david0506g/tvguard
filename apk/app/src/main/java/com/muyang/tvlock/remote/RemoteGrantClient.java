@@ -211,6 +211,11 @@ public final class RemoteGrantClient {
                 }
                 return;
             }
+            if ("schedule".equals(type)) {
+                RemoteScheduleManager.handleEnvelope(appContext,
+                        object.optString("payload", ""), object.optString("signature", ""));
+                return;
+            }
             if ("pause".equals(type)) {
                 RemotePauseManager.handlePauseEnvelope(appContext,
                         object.optString("payload", ""), object.optString("signature", ""));

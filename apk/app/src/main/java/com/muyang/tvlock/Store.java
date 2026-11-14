@@ -30,6 +30,7 @@ public final class Store {
     static final String K_REMOTE_WS_URL = "remote_ws_url";
     static final String K_REMOTE_TOKEN = "remote_device_token_enc";
     static final String K_REMOTE_SECRET = "remote_device_secret_enc";
+    static final String K_REMOTE_SCHEDULE_MANAGED = "remote_schedule_managed";
 
     static final String K_FACE_ENABLED = "face_enabled";
     static final String K_FACE_AUTO = "face_auto";
@@ -457,6 +458,14 @@ public final class Store {
 
     public static String getRemoteGrantSecret(Context context) {
         return getRemoteLinkSecret(context);
+    }
+
+    public static boolean isRemoteScheduleManaged(Context context) {
+        return sp(context).getBoolean(K_REMOTE_SCHEDULE_MANAGED, false);
+    }
+
+    public static void setRemoteScheduleManaged(Context context, boolean value) {
+        sp(context).edit().putBoolean(K_REMOTE_SCHEDULE_MANAGED, value).apply();
     }
 
     public static void clearRemoteBinding(Context context) {

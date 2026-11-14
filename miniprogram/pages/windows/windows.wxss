@@ -1,0 +1,29 @@
+.window-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #2a4056;
+}
+.window-main { flex: 1; }
+.window-actions { display: flex; gap: 10rpx; }
+.window-actions .btn { margin-top: 0; }
+.form-box {
+  background: #0a1b2a;
+  border-radius: 16rpx;
+  padding: 22rpx;
+  margin-top: 24rpx;
+}
+.form-title { font-size: 30rpx; font-weight: 600; margin-bottom: 16rpx; }
+.label { color: #b8cde0; font-size: 26rpx; margin-bottom: 10rpx; }
+.days { display: flex; flex-wrap: wrap; gap: 14rpx; margin-bottom: 18rpx; }
+.day { display: flex; align-items: center; gap: 4rpx; color: #dbe8f5; font-size: 26rpx; }
+.time-row { display: flex; gap: 16rpx; margin-bottom: 12rpx; }
+.time-picker {
+  background: #071522;
+  border: 1rpx solid #2a4056;
+  border-radius: 12rpx;
+  padding: 18rpx;
+  color: #e6eef7;
+  font-size: 26rpx;
+}

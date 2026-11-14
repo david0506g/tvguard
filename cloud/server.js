@@ -93,6 +93,13 @@ async function initDb() {
     today_unlocked_ms BIGINT NOT NULL DEFAULT 0,
     reported_at BIGINT NOT NULL DEFAULT 0
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS schedules (
+    device_id VARCHAR(64) PRIMARY KEY,
+    windows_json TEXT NOT NULL,
+    payload_b64 TEXT NOT NULL,
+    signature CHAR(64) NOT NULL,
+    updated_at BIGINT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await pool.query(`CREATE TABLE IF NOT EXISTS pauses (
     pause_id VARCHAR(64) PRIMARY KEY,
     device_id VARCHAR(64) NOT NULL,
@@ -263,6 +270,58 @@ function makeResume(device) {
     pauseId: '',
     endAt: now()
   };
+}
+
+function normalizeWindows(value) {
+  if (!Array.isArray(value)) return null;
+  const out = [];
+  for (const item of value.slice(0, 12)) {
+    if (!item || typeof item !== 'object') return null;
+    const days = Array.isArray(item.days)
+      ? Array.from(new Set(item.days.map(Number).filter(d => Number.isInteger(d) && d >= 1 && d <= 7))).sort((a,b)=>a-b)
+      : [];
+    const start = String(item.start || '');
+    const end = String(item.end || '');
+    if (!days.length || !/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end) || start === end) {
+      return null;
+    }
+    out.push({ days, start, end });
+  }
+  return out;
+}
+
+async function currentSchedule(deviceId) {
+  const [rows] = await pool.query('SELECT * FROM schedules WHERE device_id=? LIMIT 1', [deviceId]);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    type: 'schedule',
+    payload: row.payload_b64,
+    signature: row.signature,
+    updatedAt: Number(row.updated_at)
+  };
+}
+
+async function makeSchedule(device, windows) {
+  const issuedAt = now();
+  const payload = {
+    v: 1,
+    kind: 'schedule',
+    deviceId: device.device_id,
+    issuedAt,
+    windows
+  };
+  const bytes = Buffer.from(JSON.stringify(payload), 'utf8');
+  const payloadB64 = bytes.toString('base64');
+  const signature = crypto.createHmac('sha256', device.device_secret).update(bytes).digest('hex');
+  const windowsJson = JSON.stringify(windows);
+  await pool.query(
+    `INSERT INTO schedules (device_id,windows_json,payload_b64,signature,updated_at)
+     VALUES (?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE windows_json=VALUES(windows_json),payload_b64=VALUES(payload_b64),
+       signature=VALUES(signature),updated_at=VALUES(updated_at)`,
+    [device.device_id, windowsJson, payloadB64, signature, issuedAt]);
+  return { type: 'schedule', payload: payloadB64, signature, updatedAt: issuedAt, windows };
 }
 
 function httpsJson(url) {
@@ -483,6 +542,40 @@ async function handle(req, res) {
     return json(res, 200, { ok: true, devices });
   }
 
+  // Mini program: read remote-managed allowed windows.
+  const windowsMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9_-]{8,64})\/windows$/);
+  if (req.method === 'GET' && windowsMatch) {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const deviceId = windowsMatch[1];
+    const [rows] = await pool.query('SELECT * FROM devices WHERE device_id=? AND openid=? LIMIT 1',
+      [deviceId, session.openid]);
+    if (!rows[0]) return json(res, 404, { error: 'device not found' });
+    const [scheduleRows] = await pool.query('SELECT * FROM schedules WHERE device_id=? LIMIT 1', [deviceId]);
+    const row = scheduleRows[0];
+    let windows = [];
+    if (row) {
+      try { windows = JSON.parse(row.windows_json || '[]'); } catch { windows = []; }
+    }
+    return json(res, 200, { ok: true, windows, managed: Boolean(row) });
+  }
+
+  if (req.method === 'PUT' && windowsMatch) {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const deviceId = windowsMatch[1];
+    const [rows] = await pool.query('SELECT * FROM devices WHERE device_id=? AND openid=? LIMIT 1',
+      [deviceId, session.openid]);
+    const device = rows[0];
+    if (!device) return json(res, 404, { error: 'device not found' });
+    const body = await readJson(req);
+    const windows = normalizeWindows(body.windows);
+    if (!windows) return json(res, 400, { error: 'invalid windows' });
+    const envelope = await makeSchedule(device, windows);
+    const delivered = broadcast(deviceId, envelope);
+    return json(res, 200, { ok: true, windows, delivered });
+  }
+
   // Mini program: temporarily pause watching.
   const pauseMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9_-]{8,64})\/pause$/);
   if (req.method === 'POST' && pauseMatch) {
@@ -586,6 +679,8 @@ wss.on('connection', ws => {
         // Clear a locally cached pause after an offline cancellation/expiry.
         send(ws, makeResume(device));
       }
+      const schedule = await currentSchedule(deviceId);
+      if (schedule) send(ws, schedule);
       console.log(`device online ${deviceId}; connections=${online.get(deviceId).size}`);
     } catch (e) {
       console.error('ws auth failed', e);

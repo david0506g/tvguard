@@ -1,6 +1,7 @@
 {
   "pages": [
-    "pages/index/index"
+    "pages/index/index",
+    "pages/windows/windows"
   ],
   "window": {
     "navigationBarTitleText": "电视守护",

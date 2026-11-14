@@ -148,6 +148,14 @@ Page({
     }
   },
 
+  openWindows(e) {
+    const deviceId = e.currentTarget.dataset.id;
+    const name = e.currentTarget.dataset.name || '电视';
+    wx.navigateTo({
+      url: `/pages/windows/windows?deviceId=${encodeURIComponent(deviceId)}&name=${encodeURIComponent(name)}`
+    });
+  },
+
   pauseDevice(e) {
     const deviceId = e.currentTarget.dataset.id;
     const deviceName = e.currentTarget.dataset.name || '电视';

@@ -42,6 +42,8 @@
                 data-id="{{item.deviceId}}" bindtap="cancelPause">解除停用</button>
         <button wx:else class="btn secondary" size="mini"
                 data-id="{{item.deviceId}}" data-name="{{item.name}}" bindtap="pauseDevice">临时停用</button>
+        <button class="btn secondary" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
+                bindtap="openWindows">允许时段</button>
         <button class="btn" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="grantDevice">下发授权</button>
       </view>

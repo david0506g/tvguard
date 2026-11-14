@@ -497,7 +497,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
             String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return version == null ? "2.0.1" : version;
         } catch (Exception e) {
-            return "2.1.0";
+            return "2.1.1";
         }
     }
 
@@ -535,9 +535,15 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         LinearLayout card = Ui.card(this);
         parent.addView(card);
         card.addView(Ui.sectionTitle(this, "允许时段"));
-        card.addView(Ui.label(this,
-                "允许时段内，锁屏会自动退出，直接进入电视；不在时段内则必须输入密码。"
-                        + "支持跨午夜（如 22:00–02:00）。"));
+        boolean remoteManaged = Store.isRemoteScheduleManaged(this);
+        if (remoteManaged) {
+            card.addView(Ui.hint(this,
+                    "允许时段已由微信小程序管理，电视端只读。请在小程序「允许时段」中修改。"));
+        } else {
+            card.addView(Ui.label(this,
+                    "允许时段内，锁屏会自动退出，直接进入电视；不在时段内则必须输入密码。"
+                            + "支持跨午夜（如 22:00–02:00）。"));
+        }
 
         List<TimeWindow> windows = new ArrayList<>(policy.windows);
         if (windows.isEmpty()) {
@@ -556,6 +562,8 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                 row.addView(desc, descLp);
                 Button edit = Ui.smallButton(this, "编辑");
                 Button delete = Ui.smallButton(this, "删除");
+                edit.setEnabled(!remoteManaged);
+                delete.setEnabled(!remoteManaged);
                 edit.setOnClickListener(v -> showScheduleDialog(index, windows.get(index)));
                 delete.setOnClickListener(v -> {
                     List<TimeWindow> updated = new ArrayList<>(Store.getLocalWindows(this));
@@ -572,9 +580,11 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
             }
         }
 
-        Button add = Ui.button(this, "添加允许时段", true);
-        add.setOnClickListener(v -> showScheduleDialog(-1, null));
-        card.addView(Ui.buttonRow(this, add));
+        if (!remoteManaged) {
+            Button add = Ui.button(this, "添加允许时段", true);
+            add.setOnClickListener(v -> showScheduleDialog(-1, null));
+            card.addView(Ui.buttonRow(this, add));
+        }
 
         Button relock = Ui.button(this, "允许时段结束后上锁："
                 + onOff(Store.isRelockAfterWindow(this)), !Store.isRelockAfterWindow(this));

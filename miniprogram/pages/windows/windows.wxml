@@ -1,0 +1,47 @@
+<view class="container">
+  <view class="card">
+    <view class="title">{{deviceName}} · 允许时段</view>
+    <view class="muted">这些时段会同步到电视并覆盖电视本地时段。开始时间晚于结束时间表示跨午夜。</view>
+
+    <view wx:if="{{loading}}" class="muted" style="margin-top:24rpx;">加载中…</view>
+    <view wx:if="{{!loading && !windows.length}}" class="muted" style="margin-top:24rpx;">
+      还没有时段。添加一组后点“保存到电视”。
+    </view>
+    <view wx:for="{{windows}}" wx:key="index" class="window-row">
+      <view class="window-main">
+        <view class="device-name">{{item.daysText}} {{item.start}}–{{item.end}}</view>
+      </view>
+      <view class="window-actions">
+        <button class="btn secondary" size="mini" data-index="{{index}}" bindtap="editWindow">编辑</button>
+        <button class="btn secondary" size="mini" data-index="{{index}}" bindtap="deleteWindow">删除</button>
+      </view>
+    </view>
+
+    <view class="form-box">
+      <view class="form-title">{{editingIndex >= 0 ? '修改时段' : '新增时段'}}</view>
+      <view class="label">星期</view>
+      <checkbox-group class="days" bindchange="onDayChange">
+        <label wx:for="{{days}}" wx:key="value" class="day">
+          <checkbox value="{{item.value}}" checked="{{item.checked}}" />
+          <text>{{item.label}}</text>
+        </label>
+      </checkbox-group>
+      <view class="time-row">
+        <picker mode="time" value="{{start}}" bindchange="onStartChange">
+          <view class="time-picker">开始 {{start}}</view>
+        </picker>
+        <picker mode="time" value="{{end}}" bindchange="onEndChange">
+          <view class="time-picker">结束 {{end}}</view>
+        </picker>
+      </view>
+      <button class="btn secondary" bindtap="addOrUpdate">
+        {{editingIndex >= 0 ? '保存修改' : '添加到列表'}}
+      </button>
+    </view>
+
+    <button class="btn" bindtap="save" loading="{{saving}}">保存到电视</button>
+    <view class="muted" style="margin-top:16rpx;">
+      修改列表后需要点“保存到电视”才会同步；电视在线时立即生效。
+    </view>
+  </view>
+</view>
