@@ -265,3 +265,7 @@ curl -X POST http://127.0.0.1:8080/api/device/register \
 最终 APK 会读取 `remote_config.properties` 的云托管域名，启动绑定码流程，保存设备 token/secret，连接 `wss://`。不再要求用户手动输入设备 ID 或 Token；本地模式不联网。
 
 当前仓库的 `TVGuard-1.4.1-local.apk` 是本地回归包；合并远程模块后的统一 APK 将沿用同一包名和签名，只安装一次。
+
+## APK 源码
+
+电视端源码在 [`apk/`](apk/)，构建需要本机的 Android SDK/JDK/LiteRT 工具目录和既有发布签名。

@@ -1,0 +1,9 @@
+MobileFaceNet TFLite model
+Source: Qualcomm AI Hub Models, https://huggingface.co/qualcomm/MobileFaceNet
+Model: mobile_facenet-tflite-float v0.66.0
+License: Apache License 2.0 (model card)
+Input: 1x3x112x112 float32 images, value range 0..1; output: 2x128 embeddings.
+SHA-256 (mobile_facenet.tflite): 2046ab776fba2ec7e420767ffe7eb74a7402a8412d3d7ea8b9f4ca8420e5f3d7
+
+The model is bundled only for fully local face verification. TV Guard never sends face
+images, embeddings, or templates over the network.

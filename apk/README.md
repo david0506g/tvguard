@@ -1,0 +1,178 @@
+# 电视守护 TV Guard 2.0.1
+
+面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
+
+- 包名：`com.muyang.tvguard`
+- 版本：`2.0.1 (12)`
+- 最低系统：Android 7.0（API 24）
+- 目标系统：Android 15（API 35）
+- APK：`dist/TVGuard-2.0.1.apk`
+- SHA-256：`3432e4dff060cb1274da4af7ab23c9cb7a3295601b68e127081ffeed0b661a2b`
+- 签名：`release/tvguard-release.jks`，必须保持同一签名升级。
+
+## 功能
+
+### 本地（默认，断网可用）
+
+- 6 位本地密码、PBKDF2 加盐哈希、输错递增延迟；
+- 本地人脸录入/识别，Keystore AES-GCM 加密模板；
+- 3 秒录入倒计时、镜像预览、摄像头在线默认人脸焦点；
+- 多组允许时段、跨午夜；
+- 允许时段结束自动拉起锁屏：
+  - 前台服务 5 秒轮询；
+  - AlarmManager 时段结束闹钟兜底，切 HDMI/信号源后仍可触发；
+  - 只对“允许时段自动进入”的会话生效，手动密码/人脸解锁不强制打断；
+- 开机/唤醒/息屏重锁，通知监听快速复活，无障碍自动恢复；
+- 防逃逸看护、悬浮窗、电池白名单。
+
+### 远程授权（可选，绑定后启用）
+
+- 电视生成一次性 6 位绑定码，并显示二维码；
+- 家长打开微信小程序，点「扫码绑定」扫描电视二维码，或手动输入 6 位码；
+- 小程序下发临时授权，电视通过 WSS 接收；
+- 电视验签、校验设备 ID、自动解锁；
+- 到期后自动重新上锁；
+- 支付不在 APK 内做，后续放在小程序和云端；
+- 未绑定时不发起任何远程业务请求，不影响本地功能。
+
+## 安装
+
+```bash
+adb connect 电视IP:5555
+adb install -r dist/TVGuard-2.0.1.apk
+```
+
+或使用 `install.sh`。HyperOS 真机需要：
+
+- 自启动/后台运行/悬浮窗；
+- 无障碍；
+- 通知使用权；
+- 电池不限制；
+- `WRITE_SECURE_SETTINGS`（快速复活用，ADB 授予）。
+
+## 远程授权配置
+
+### APK 端
+
+编辑：
+
+```text
+app/src/main/assets/remote_config.properties
+```
+
+```properties
+api_base=https://你的云托管域名
+ws_url=wss://你的云托管域名/ws
+```
+
+当前默认：
+
+```properties
+api_base=https://tv.fxxk.tech
+ws_url=wss://tv.fxxk.tech/ws
+```
+
+**电视网络必须能解析并访问这个 HTTPS/WSS 域名。** 如果换域名，改这个文件后重新执行 `./build.sh`。
+
+### 绑定流程
+
+1. 电视「设置 → 远程授权 → 生成绑定码」，会显示二维码和 6 位码；
+2. 小程序「电视守护」点「扫码绑定」扫描电视二维码，或输入 6 位码；
+3. 电视自动轮询到已绑定，建立 WSS；
+4. 小程序选择电视，点「下发授权」，选择 30 分钟、1/2/4/8 小时或自定义分钟数；
+5. 电视解锁；到期自动重新上锁。
+
+不需要手动输入设备 ID、Token 或 HMAC 密钥。
+
+### 云端
+
+代码在：
+
+```text
+remote/cloud/          微信云托管 Node.js 服务
+remote/miniprogram/    微信小程序
+```
+
+云端 API：
+
+- `POST /api/device/register`
+- `GET /api/device/status`
+- `POST /api/auth/login`
+- `POST /api/bind`
+- `GET /api/devices`
+- `POST /api/devices/{id}/grant`
+- `WSS /ws`
+
+小程序使用 `wx.cloud.callContainer`，后端优先读取 `X-WX-OPENID`，不依赖云托管访问 `api.weixin.qq.com`。
+
+### 远程安全边界
+
+- 设备令牌和每设备签名密钥存 Android Keystore；
+- 授权用 HMAC-SHA256 签名，电视验证设备 ID 和时间窗；
+- 绑定码一次性、10 分钟有效；
+- 远程服务是公网 HTTP/WSS，当前 `/api/auth/login` 信任微信云托管注入的 `X-WX-OPENID`；正式收费前建议把小程序接口拆到不对外开放的内网服务，或增加来源校验；
+- 远程断线、云服务不可用不影响本地锁屏；
+- 支付/权益尚未接入；`REQUIRE_ENTITLEMENT=0`。
+
+## 权限与隐私
+
+- 本地版不把密码、人脸、模板上传；
+- 远程绑定后仅上传设备 ID、设备名称、绑定关系、授权记录；
+- 不采集观看内容、不读取通知内容；
+- `allowBackup=false`；
+- 清除本地数据：
+
+```bash
+adb shell pm clear com.muyang.tvguard
+```
+
+会清除密码、时段、人脸和远程绑定状态；云端设备记录需在小程序/云端另行解绑。
+
+## 从源码构建
+
+仓库版本的源码在 `apk/`，SDK/JDK/模型和签名文件不提交。构建时指向本机已有的工具目录和签名文件：
+
+```bash
+cd apk
+TVGUARD_TOOLS=/path/to/TVlock \
+TVGUARD_KEYSTORE=/path/to/TVlock/release/tvguard-release.jks \
+TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/release/keystore-password.txt \
+./build.sh
+```
+
+`TVGUARD_TOOLS` 目录下必须包含 `tools/`；`TVGUARD_KEYSTORE` 必须沿用已有发布签名，否则无法覆盖升级。
+
+手动构建：AAPT2 + javac + d8 + zipalign + apksigner。依赖：
+
+- LiteRT 2.3.2（本地人脸）；
+- Java-WebSocket 1.5.7、SLF4J 1.7.36（仅远程 WSS）。
+
+输出：
+
+```text
+dist/TVGuard-2.0.1.apk
+```
+
+## 已验证
+
+- 本地密码、时段、人脸、快速复活；
+- 允许时段结束自动锁屏（Handler + AlarmManager）；
+- 模拟云服务：生成绑定码 → 绑定 → WSS 下发授权 → 自动解锁；
+- 小程序登录/绑定/授权接口由云托管提供（用户侧已验证登录链路）。
+
+**仍需真机验证**：
+
+- 真实小米电视 + 云托管域名/WSS；
+- HyperOS 信号源切换、待机强杀；
+- 真实 USB 摄像头和活体光照；
+- 微信支付和权益（未实现）。
+
+详细测试见 [docs/TEST-REPORT.md](docs/TEST-REPORT.md)。
+
+## 重要限制
+
+- 普通 App 无法阻止恢复出厂、系统 force-stop、电视输入源硬件切换；
+- HDMI 信号源上的锁屏依赖 Android Activity 抢占；如果固件不允许，可能需要系统级权限；
+- 人脸不是强活体检测，密码始终是兜底；
+- 云端域名必须自行保证 HTTPS/WSS、备案和可用性；
+- 远程授权是可选功能，不购买/不绑定不影响本地使用。

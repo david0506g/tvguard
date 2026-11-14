@@ -1,0 +1,165 @@
+package com.muyang.tvguard;
+
+import android.content.Context;
+import android.os.Build;
+import android.text.TextUtils;
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+/** Registers the TV and polls the cloud binding state. Never exposes a token/ID input. */
+public final class RemoteBindingClient {
+    private static final String TAG = "TVGuardRemoteBind";
+    public static final class Registration {
+        public final String bindCode;
+        public final long expiresAt;
+        public final String wsUrl;
+
+        Registration(String bindCode, long expiresAt, String wsUrl) {
+            this.bindCode = bindCode;
+            this.expiresAt = expiresAt;
+            this.wsUrl = wsUrl;
+        }
+    }
+
+    public static final class Status {
+        public final boolean bound;
+        public final String name;
+
+        Status(boolean bound, String name) {
+            this.bound = bound;
+            this.name = name;
+        }
+    }
+
+    private RemoteBindingClient() {
+    }
+
+    /** Blocking; call from a worker thread. */
+    public static Registration register(Context context) throws Exception {
+        String base = RemoteConfig.apiBase(context);
+        if (TextUtils.isEmpty(base)) {
+            throw new IllegalStateException("未配置远程服务地址");
+        }
+        JSONObject body = new JSONObject();
+        body.put("deviceId", Store.getDeviceId(context));
+        body.put("name", deviceName());
+        body.put("appVersion", "2.0.0");
+        JSONObject response = request(context, "POST", "/api/device/register", body, false);
+        String token = response.optString("token", "");
+        String secret = response.optString("secret", "");
+        String code = response.optString("bindCode", "");
+        String ws = response.optString("wsUrl", "");
+        long expires = response.optLong("bindExpiresAt", 0L);
+        if (token.isEmpty() || secret.isEmpty() || code.isEmpty()) {
+            throw new IllegalStateException("云服务返回的绑定信息不完整");
+        }
+        if (ws.isEmpty()) {
+            ws = RemoteConfig.wsUrl(context);
+        }
+        Store.setRemoteLinkToken(context, token);
+        Store.setRemoteLinkSecret(context, secret);
+        Store.setRemoteLinkUrl(context, ws);
+        Store.setRemoteBindCode(context, code, expires);
+        Store.setRemoteBound(context, false);
+        return new Registration(code, expires, ws);
+    }
+
+    /** Blocking; call from a worker thread. */
+    public static Status status(Context context) throws Exception {
+        String token = Store.getRemoteLinkToken(context);
+        if (TextUtils.isEmpty(token)) {
+            throw new IllegalStateException("尚未生成绑定码");
+        }
+        JSONObject response = request(context, "GET", "/api/device/status", null, true);
+        boolean bound = response.optBoolean("bound", false);
+        String ws = response.optString("wsUrl", "");
+        if (!ws.isEmpty()) {
+            Store.setRemoteLinkUrl(context, ws);
+        }
+        if (bound) {
+            Store.setRemoteBound(context, true);
+        }
+        return new Status(bound, response.optString("name", ""));
+    }
+
+    private static JSONObject request(Context context, String method, String path,
+                                      JSONObject body, boolean deviceAuth) throws Exception {
+        String base = RemoteConfig.apiBase(context);
+        if (TextUtils.isEmpty(base)) {
+            throw new IllegalStateException("未配置远程服务地址");
+        }
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(base + path).openConnection();
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(15_000);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "TVGuard/2.0.0");
+            if (deviceAuth) {
+                connection.setRequestProperty("Authorization",
+                        "Bearer " + Store.getRemoteLinkToken(context));
+                connection.setRequestProperty("X-Device-Id", Store.getDeviceId(context));
+            }
+            if (body != null) {
+                byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                connection.setFixedLengthStreamingMode(bytes.length);
+                try (OutputStream out = connection.getOutputStream()) {
+                    out.write(bytes);
+                }
+            }
+            int status = connection.getResponseCode();
+            InputStream input = status >= 200 && status < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+            String text = readAll(input);
+            if (status < 200 || status >= 300) {
+                String error = "云服务请求失败 (" + status + ")";
+                try {
+                    JSONObject json = new JSONObject(text);
+                    if (!json.optString("error", "").isEmpty()) {
+                        error = json.optString("error");
+                    }
+                } catch (Exception ignored) {
+                }
+                throw new IllegalStateException(error);
+            }
+            return new JSONObject(text);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private static String readAll(InputStream input) throws Exception {
+        if (input == null) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                builder.append(line);
+            }
+        }
+        return builder.toString();
+    }
+
+    private static String deviceName() {
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.trim();
+        String model = Build.MODEL == null ? "" : Build.MODEL.trim();
+        String value = (manufacturer + " " + model).trim();
+        return value.isEmpty() ? "Android TV" : value;
+    }
+}
