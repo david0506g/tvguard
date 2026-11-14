@@ -1,13 +1,13 @@
-# 电视守护 TV Guard 2.0.1
+# 电视守护 TV Guard 2.0.2
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
 - 包名：`com.muyang.tvguard`
-- 版本：`2.0.1 (12)`
+- 版本：`2.0.2 (13)`
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`dist/TVGuard-2.0.1.apk`
-- SHA-256：`3432e4dff060cb1274da4af7ab23c9cb7a3295601b68e127081ffeed0b661a2b`
+- APK：`dist/TVGuard-2.0.2.apk`
+- SHA-256：`23122ac338515d5acf12d0dcb6c2174b995c652216aff8fb23c1b1a59bb545c0`
 - 签名：`release/tvguard-release.jks`，必须保持同一签名升级。
 
 ## 功能
@@ -39,7 +39,7 @@
 
 ```bash
 adb connect 电视IP:5555
-adb install -r dist/TVGuard-2.0.1.apk
+adb install -r dist/TVGuard-2.0.2.apk
 ```
 
 或使用 `install.sh`。HyperOS 真机需要：
@@ -68,8 +68,8 @@ ws_url=wss://你的云托管域名/ws
 当前默认：
 
 ```properties
-api_base=https://tv.fxxk.tech
-ws_url=wss://tv.fxxk.tech/ws
+api_base=https://tv.example.com
+ws_url=wss://tv.example.com/ws
 ```
 
 **电视网络必须能解析并访问这个 HTTPS/WSS 域名。** 如果换域名，改这个文件后重新执行 `./build.sh`。
@@ -150,15 +150,16 @@ TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/release/keystore-password.txt \
 输出：
 
 ```text
-dist/TVGuard-2.0.1.apk
+dist/TVGuard-2.0.2.apk
 ```
 
 ## 已验证
 
 - 本地密码、时段、人脸、快速复活；
 - 允许时段结束自动锁屏（Handler + AlarmManager）；
-- 模拟云服务：生成绑定码 → 绑定 → WSS 下发授权 → 自动解锁；
-- 小程序登录/绑定/授权接口由云托管提供（用户侧已验证登录链路）。
+- 真实云托管 `https://tv.example.com`：电视生成绑定码 → 云端绑定 → WSS → 1 分钟授权 → 自动解锁；
+- 授权到期：`last_lock_reason=家长临时授权到期`、`locked=true`；设置页在前台时按设计不强行覆盖；
+- 模拟云服务也完整跑通过一次。
 
 **仍需真机验证**：
 

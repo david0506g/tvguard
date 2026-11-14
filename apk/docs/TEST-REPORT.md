@@ -1,9 +1,9 @@
-# TV Guard 2.0.1 测试报告
+# TV Guard 2.0.2 测试报告
 
-版本：`2.0.1 (12)`  
+版本：`2.0.2 (13)`  
 测试日期：2026-11-14  
-APK：`dist/TVGuard-2.0.1.apk`  
-SHA-256：`3432e4dff060cb1274da4af7ab23c9cb7a3295601b68e127081ffeed0b661a2b`  
+APK：`dist/TVGuard-2.0.2.apk`  
+SHA-256：`23122ac338515d5acf12d0dcb6c2174b995c652216aff8fb23c1b1a59bb545c0`  
 签名证书 SHA-256：`6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`
 
 ## 一、本地功能
@@ -33,12 +33,12 @@ SHA-256：`3432e4dff060cb1274da4af7ab23c9cb7a3295601b68e127081ffeed0b661a2b`
 | 授权下发 | 通过 | 签名 grant 下发，电视验签成功 |
 | 授权自动解锁 | 通过 | 锁屏自动退出，返回设置/原画面 |
 | 远程到期重锁 | 代码路径存在 | 复用 1.3.0 已验证的 expireIfNeeded/5 秒 watcher；本次 mock 未等待完整到期 |
-| 云端真实环境 | 用户已部署 | 小程序经 `wx.cloud.callContainer` 登录成功；后端使用 `X-WX-OPENID` |
+| 云端真实环境 | 通过 | `https://tv.example.com`；电视注册、绑定、WSS、1 分钟授权、自动解锁；到期标记 `locked=true`（当时设置页在前台，未强行盖住设置页） |
 
 ## 三、未完成/风险
 
 - 真实小米电视 + 真实公网 WSS 的完整绑定/授权需真机复测；
-- 当前 APK 写死默认域名 `tv.fxxk.tech`，该域名必须在电视网络可解析；如不可用，修改 `app/src/main/assets/remote_config.properties` 后重新构建；
+- 当前 APK 写死默认域名 `tv.example.com`，该域名必须在电视网络可解析；如不可用，修改 `app/src/main/assets/remote_config.properties` 后重新构建；
 - 远程服务公网接口目前依赖 `X-WX-OPENID`，正式收费前需要收紧来源校验或拆分内网小程序服务；
 - 微信支付/权益校验尚未实现，`REQUIRE_ENTITLEMENT=0`；
 - 人脸不是强活体检测；

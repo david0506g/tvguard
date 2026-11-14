@@ -5,5 +5,5 @@ module.exports = {
   service: 'your-cloud-service',
 
   // 仅作为非云托管环境（wx.request）的备用地址；正常云托管流程不会使用。
-  apiBase: 'https://tv.fxxk.tech'
+  apiBase: 'https://tv.example.com'
 };

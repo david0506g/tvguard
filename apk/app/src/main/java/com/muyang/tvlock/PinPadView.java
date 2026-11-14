@@ -351,7 +351,7 @@ public final class PinPadView extends View {
         if (allowCancel) {
             text(canvas, "返回键取消", 1824, 72, 15, 0xff74899e, regular, Paint.Align.RIGHT);
         }
-        text(canvas, "TV GUARD  v2.0.1", 96, 1038, 13, 0xff53687d, regular, Paint.Align.LEFT, 1.2f);
+        text(canvas, "TV GUARD  v2.0.2", 96, 1038, 13, 0xff53687d, regular, Paint.Align.LEFT, 1.2f);
     }
 
     private void drawDots(Canvas canvas) {
