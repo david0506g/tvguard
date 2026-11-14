@@ -580,7 +580,12 @@ wss.on('connection', ws => {
       const grant = await currentGrant(deviceId);
       if (grant) send(ws, grant);
       const pause = await currentPause(deviceId);
-      if (pause) send(ws, pause);
+      if (pause) {
+        send(ws, pause);
+      } else {
+        // Clear a locally cached pause after an offline cancellation/expiry.
+        send(ws, makeResume(device));
+      }
       console.log(`device online ${deviceId}; connections=${online.get(deviceId).size}`);
     } catch (e) {
       console.error('ws auth failed', e);
