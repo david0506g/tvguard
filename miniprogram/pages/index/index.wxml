@@ -24,7 +24,7 @@
         当前授权至 {{item.activeGrant.endText}}，剩余 {{item.activeGrant.remainingText}}
       </view>
       <view class="muted" wx:else>当前无临时授权</view>
-      <button class="btn" size="mini" data-id="{{item.deviceId}}" bindtap="grantTwoHours">允许 2 小时</button>
+      <button class="btn" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}" bindtap="grantDevice">下发授权</button>
     </view>
   </view>
 

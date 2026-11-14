@@ -104,21 +104,56 @@ Page({
     }
   },
 
-  async grantTwoHours(e) {
+  grantDevice(e) {
     const deviceId = e.currentTarget.dataset.id;
+    const deviceName = e.currentTarget.dataset.name || '电视';
+    const durations = [30, 60, 120, 240, 480];
+    const labels = ['30 分钟', '1 小时', '2 小时', '4 小时', '8 小时', '自定义…'];
+    wx.showActionSheet({
+      itemList: labels,
+      success: (res) => {
+        if (res.tapIndex === labels.length - 1) {
+          this.askCustomDuration(deviceId, deviceName);
+          return;
+        }
+        const minutes = durations[res.tapIndex];
+        if (minutes) this.confirmGrant(deviceId, deviceName, minutes);
+      }
+    });
+  },
+
+  askCustomDuration(deviceId, deviceName) {
     wx.showModal({
-      title: '允许观看 2 小时',
-      content: '确认给这台电视下发 120 分钟的临时授权？到期后会自动重新上锁。',
+      title: '自定义授权时长',
+      editable: true,
+      placeholderText: '输入分钟数，1–720',
+      success: (res) => {
+        if (!res.confirm) return;
+        const minutes = parseInt(String(res.content || '').trim(), 10);
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 720) {
+          wx.showToast({ title: '请输入 1–720 的分钟数', icon: 'none' });
+          return;
+        }
+        this.confirmGrant(deviceId, deviceName, minutes);
+      }
+    });
+  },
+
+  confirmGrant(deviceId, deviceName, minutes) {
+    const label = formatDuration(minutes);
+    wx.showModal({
+      title: '下发授权',
+      content: `允许「${deviceName}」观看 ${label}？到期后会自动重新上锁。`,
       success: async (res) => {
         if (!res.confirm) return;
         try {
           await app.login();
           const data = await request(`/api/devices/${deviceId}/grant`, {
             method: 'POST',
-            data: { minutes: 120, message: '家长已授权 2 小时' }
+            data: { minutes, message: `家长已授权 ${label}` }
           });
           wx.showToast({
-            title: data.delivered ? '已下发到电视' : '已保存，电视上线后生效',
+            title: data.delivered ? `已下发 ${label}` : '已保存，电视上线后生效',
             icon: 'none'
           });
           await this.loadDevices();
@@ -129,3 +164,10 @@ Page({
     });
   }
 });
+
+function formatDuration(minutes) {
+  if (minutes < 60) return `${minutes} 分钟`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} 小时 ${rest} 分钟` : `${hours} 小时`;
+}
