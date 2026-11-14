@@ -3,7 +3,7 @@
 版本：`2.1.1 (15)`  
 测试日期：2026-11-14  
 APK：`dist/TVGuard-2.1.1.apk`  
-SHA-256：`bfde2a00bb0fa70f2c7823a48bc5832e028976b4ef05b8952cc18d0c5af17e65`  
+SHA-256：`bdffdcef2132ca3ab05a0f424b3a9120fa830155b1b0f7e4c90fa8040861133f`  
 签名证书 SHA-256：`6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`
 
 ## 一、本地功能
@@ -36,7 +36,7 @@ SHA-256：`bfde2a00bb0fa70f2c7823a48bc5832e028976b4ef05b8952cc18d0c5af17e65`
 | 使用时长上报 | 通过 | 真实云端 `/api/devices` 已收到 `tv-4a9e...` 的 `usage`：今日亮屏、今日可观看、开机时长；电视端每 5 分钟上报 |
 | 临时停用 | 通过 | 真实云端下发 1 分钟 pause 后电视锁屏；解除后收到 `resume`；停用期间禁止自动解锁，软停用允许本地密码覆盖 |
 | 小程序展示 | 代码检查通过 | 今日亮屏/可观看/开机时长、临时停用/解除按钮已接入，需小程序重新编译验证 |
-| 小程序管理允许时段 | 代码已接入 | 新增云端 `schedules` 表、GET/PUT windows 接口、电视签名应用、电视端只读；等待重新部署后实测 |
+| 小程序管理允许时段 | 通过 | 云端 PUT windows 后电视 WSS 应用，`allow_windows` 更新且 `remote_schedule_managed=true`；首次连接支持 TV 本地上传 seed |
 | 云端真实环境 | 通过 | `https://tv.example.com`；电视注册、绑定、WSS、1 分钟授权、自动解锁；到期标记 `locked=true`（当时设置页在前台，未强行盖住设置页） |
 
 ## 三、未完成/风险

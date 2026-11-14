@@ -542,6 +542,27 @@ async function handle(req, res) {
     return json(res, 200, { ok: true, devices });
   }
 
+  // TV: seed the cloud schedule from local windows on first connection.
+  if (req.method === 'POST' && url.pathname === '/api/device/windows/init') {
+    const device = await authenticateDevice(req);
+    if (!device) return json(res, 401, { error: 'device unauthorized' });
+    const body = await readJson(req);
+    const windows = normalizeWindows(body.windows);
+    if (!windows) return json(res, 400, { error: 'invalid windows' });
+    const [existing] = await pool.query('SELECT * FROM schedules WHERE device_id=? LIMIT 1', [device.device_id]);
+    if (existing[0]) {
+      let current = [];
+      try { current = JSON.parse(existing[0].windows_json || '[]'); } catch { current = []; }
+      return json(res, 200, { ok: true, windows: current, managed: true, initialized: false });
+    }
+    if (!windows.length) {
+      return json(res, 200, { ok: true, windows: [], managed: false, initialized: false });
+    }
+    const envelope = await makeSchedule(device, windows);
+    const delivered = broadcast(device.device_id, envelope);
+    return json(res, 200, { ok: true, windows, managed: true, initialized: true, delivered });
+  }
+
   // Mini program: read remote-managed allowed windows.
   const windowsMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9_-]{8,64})\/windows$/);
   if (req.method === 'GET' && windowsMatch) {
@@ -681,6 +702,7 @@ wss.on('connection', ws => {
       }
       const schedule = await currentSchedule(deviceId);
       if (schedule) send(ws, schedule);
+      else send(ws, { type: 'schedule_query' });
       console.log(`device online ${deviceId}; connections=${online.get(deviceId).size}`);
     } catch (e) {
       console.error('ws auth failed', e);

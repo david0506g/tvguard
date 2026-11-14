@@ -7,7 +7,7 @@
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
 - APK：`dist/TVGuard-2.1.1.apk`
-- SHA-256：`bfde2a00bb0fa70f2c7823a48bc5832e028976b4ef05b8952cc18d0c5af17e65`
+- SHA-256：`bdffdcef2132ca3ab05a0f424b3a9120fa830155b1b0f7e4c90fa8040861133f`
 - 签名：`release/tvguard-release.jks`，必须保持同一签名升级。
 
 ## 功能

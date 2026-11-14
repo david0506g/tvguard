@@ -211,6 +211,16 @@ public final class RemoteGrantClient {
                 }
                 return;
             }
+            if ("schedule_query".equals(type)) {
+                new Thread(() -> {
+                    try {
+                        com.muyang.tvguard.RemoteBindingClient.uploadLocalWindows(appContext);
+                    } catch (Exception e) {
+                        Log.w(TAG, "Could not upload local windows", e);
+                    }
+                }, "tvguard-schedule-init").start();
+                return;
+            }
             if ("schedule".equals(type)) {
                 RemoteScheduleManager.handleEnvelope(appContext,
                         object.optString("payload", ""), object.optString("signature", ""));
