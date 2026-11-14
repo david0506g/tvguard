@@ -14,11 +14,11 @@
   </view>
 
   <view class="card">
-    <view class="row section-head">
-      <view class="title section-title">我的电视</view>
+    <view class="section-head">
+      <view class="section-title">我的电视</view>
       <view class="head-actions">
-        <button class="btn secondary head-btn" bindtap="manageWindows">允许时段</button>
-        <button class="btn secondary head-btn" bindtap="loadDevices">刷新</button>
+        <view class="head-btn" hover-class="head-btn-hover" bindtap="manageWindows">允许时段</view>
+        <view class="head-btn" hover-class="head-btn-hover" bindtap="loadDevices">刷新</view>
       </view>
     </view>
     <view wx:if="{{!devices.length}}" class="muted" style="margin-top:20rpx;">
