@@ -1,0 +1,32 @@
+<view class="container">
+  <view class="card">
+    <view class="title">电视守护 · 远程授权</view>
+    <view class="muted">把电视上显示的 6 位绑定码填到下面。绑定后即可远程允许观看时间。</view>
+    <input class="input" maxlength="12" placeholder="例如 A7K9Q2" value="{{bindCode}}" bindinput="onCodeInput" />
+    <button class="btn" bindtap="bindDevice" loading="{{busy}}">绑定电视</button>
+    <view wx:if="{{message}}" class="error">{{message}}</view>
+  </view>
+
+  <view class="card">
+    <view class="row">
+      <view class="title" style="font-size:32rpx;margin:0;">我的电视</view>
+      <button class="btn secondary" size="mini" bindtap="loadDevices">刷新</button>
+    </view>
+    <view wx:if="{{!devices.length}}" class="muted" style="margin-top:20rpx;">
+      还没有绑定电视。请在电视「设置 → 远程授权」生成绑定码。
+    </view>
+    <view wx:for="{{devices}}" wx:key="deviceId" style="margin-top:24rpx;border-top:1rpx solid #2a4056;padding-top:20rpx;">
+      <view class="device-name">{{item.name || '电视'}}</view>
+      <view class="badge {{item.online ? '' : 'off'}}" style="margin-top:8rpx;">
+        {{item.online ? '在线' : '离线'}} · {{item.deviceId}}
+      </view>
+      <view class="muted" wx:if="{{item.activeGrant}}">
+        当前授权至 {{item.activeGrant.endText}}，剩余 {{item.activeGrant.remainingText}}
+      </view>
+      <view class="muted" wx:else>当前无临时授权</view>
+      <button class="btn" size="mini" data-id="{{item.deviceId}}" bindtap="grantTwoHours">允许 2 小时</button>
+    </view>
+  </view>
+
+  <view class="muted">远程授权仅控制 TVGuard 的锁屏策略；电视必须在线。支付与会员权益将在后续版本接入。</view>
+</view>

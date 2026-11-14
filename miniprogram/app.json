@@ -1,0 +1,13 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "电视守护",
+    "navigationBarBackgroundColor": "#07111f",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#07111f"
+  },
+  "sitemapLocation": "sitemap.json",
+  "style": "v2"
+}

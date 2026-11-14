@@ -1,0 +1,26 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: tvguard
+      MYSQL_USER: tvguard
+      MYSQL_PASSWORD: tvguard-local
+      MYSQL_ROOT_PASSWORD: root-local
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - tvguard-mysql:/var/lib/mysql
+  cloud:
+    build: .
+    environment:
+      PORT: 80
+      MYSQL_URL: mysql://tvguard:tvguard-local@mysql:3306/tvguard
+      WX_APPID: ${WX_APPID:-}
+      WX_SECRET: ${WX_SECRET:-}
+      PUBLIC_WSS_URL: ws://127.0.0.1:8080/ws
+      MOCK_WECHAT: "1"
+    ports:
+      - "8080:80"
+volumes:
+  tvguard-mysql:

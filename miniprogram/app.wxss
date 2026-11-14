@@ -1,0 +1,36 @@
+page {
+  background: #07111f;
+  color: #e6eef7;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.container { padding: 32rpx; }
+.card {
+  background: #102337;
+  border: 1rpx solid #2a4056;
+  border-radius: 24rpx;
+  padding: 28rpx;
+  margin-bottom: 24rpx;
+}
+.title { font-size: 40rpx; font-weight: 600; margin-bottom: 12rpx; }
+.muted { color: #8ea3b8; font-size: 26rpx; line-height: 1.6; }
+.input {
+  background: #071522;
+  border: 1rpx solid #2a4056;
+  border-radius: 14rpx;
+  padding: 22rpx;
+  margin: 18rpx 0;
+  color: #e6eef7;
+}
+.btn {
+  background: #e9b96b;
+  color: #172231;
+  border-radius: 14rpx;
+  font-weight: 600;
+  margin-top: 16rpx;
+}
+.btn.secondary { background: #1b3550; color: #dbe8f5; }
+.row { display: flex; align-items: center; justify-content: space-between; }
+.device-name { font-size: 32rpx; font-weight: 600; }
+.badge { color: #70d7a1; font-size: 24rpx; }
+.badge.off { color: #8ea3b8; }
+.error { color: #ff9b8b; font-size: 26rpx; margin-top: 12rpx; white-space: pre-wrap; }

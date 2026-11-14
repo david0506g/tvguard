@@ -1,0 +1,447 @@
+'use strict';
+
+const http = require('http');
+const https = require('https');
+const crypto = require('crypto');
+const mysql = require('mysql2/promise');
+const { WebSocketServer } = require('ws');
+
+const PORT = Number(process.env.PORT || 80);
+const MYSQL_URL = process.env.MYSQL_URL || '';
+const WX_APPID = (process.env.WX_APPID || '').trim();
+const WX_SECRET = (process.env.WX_SECRET || '').trim();
+const PUBLIC_WSS_URL = process.env.PUBLIC_WSS_URL || '';
+const MOCK_WECHAT = process.env.MOCK_WECHAT === '1';
+const REQUIRE_ENTITLEMENT = process.env.REQUIRE_ENTITLEMENT === '1';
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const BIND_TTL_MS = 10 * 60 * 1000;
+const MAX_BODY = 16 * 1024;
+const MAX_GRANT_MINUTES = 720;
+
+if (!MYSQL_URL) {
+  console.error('MYSQL_URL is required');
+  process.exit(1);
+}
+if (!MOCK_WECHAT && (!WX_APPID || !WX_SECRET)) {
+  console.warn('WX_APPID/WX_SECRET missing; X-WX-OPENID path still works, code2Session fallback will fail');
+}
+if (!PUBLIC_WSS_URL) {
+  console.error('PUBLIC_WSS_URL is required, e.g. wss://tv.example.com/ws');
+  process.exit(1);
+}
+
+const pool = mysql.createPool(MYSQL_URL);
+
+const online = new Map(); // deviceId -> Set<WebSocket>
+
+function now() { return Date.now(); }
+function randomToken(bytes = 32) { return crypto.randomBytes(bytes).toString('base64url'); }
+function sha256(value) { return crypto.createHash('sha256').update(value).digest('hex'); }
+function safeEqual(a, b) {
+  const aa = Buffer.from(a || '', 'utf8');
+  const bb = Buffer.from(b || '', 'utf8');
+  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+}
+function code6() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) out += alphabet[crypto.randomInt(alphabet.length)];
+  return out;
+}
+function normalizeCode(value) { return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); }
+
+async function initDb() {
+  await pool.query(`CREATE TABLE IF NOT EXISTS devices (
+    device_id VARCHAR(64) PRIMARY KEY,
+    name VARCHAR(128) NOT NULL DEFAULT '',
+    app_version VARCHAR(64) NOT NULL DEFAULT '',
+    token_hash CHAR(64) NOT NULL,
+    device_secret CHAR(64) NOT NULL,
+    bind_code VARCHAR(12) NULL,
+    bind_expires BIGINT NOT NULL DEFAULT 0,
+    openid VARCHAR(128) NULL,
+    bound_at BIGINT NOT NULL DEFAULT 0,
+    created_at BIGINT NOT NULL,
+    last_seen BIGINT NOT NULL DEFAULT 0,
+    entitlement_until BIGINT NOT NULL DEFAULT 0,
+    KEY idx_bind_code (bind_code),
+    KEY idx_openid (openid)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS sessions (
+    token_hash CHAR(64) PRIMARY KEY,
+    openid VARCHAR(128) NOT NULL,
+    expires_at BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    KEY idx_expires (expires_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS grants (
+    grant_id VARCHAR(64) PRIMARY KEY,
+    device_id VARCHAR(64) NOT NULL,
+    payload_b64 TEXT NOT NULL,
+    signature CHAR(64) NOT NULL,
+    start_at BIGINT NOT NULL,
+    end_at BIGINT NOT NULL,
+    created_at BIGINT NOT NULL,
+    KEY idx_device_end (device_id, end_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+}
+
+async function authenticateSession(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  if (!token) return null;
+  const [rows] = await pool.query(
+    'SELECT openid, expires_at FROM sessions WHERE token_hash = ? LIMIT 1', [sha256(token)]);
+  const row = rows[0];
+  if (!row || Number(row.expires_at) < now()) return null;
+  return { token, openid: row.openid };
+}
+
+async function authenticateDevice(req) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  const deviceId = String(req.headers['x-device-id'] || '').trim();
+  if (!token || !deviceId) return null;
+  const [rows] = await pool.query(
+    'SELECT * FROM devices WHERE device_id = ? LIMIT 1', [deviceId]);
+  const row = rows[0];
+  if (!row || !safeEqual(row.token_hash, sha256(token))) return null;
+  await pool.query('UPDATE devices SET last_seen = ? WHERE device_id = ?', [now(), deviceId]);
+  return row;
+}
+
+function send(ws, object) {
+  if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(object));
+}
+
+function broadcast(deviceId, object) {
+  const set = online.get(deviceId);
+  if (!set) return 0;
+  let count = 0;
+  for (const ws of set) {
+    if (ws.readyState === ws.OPEN) { ws.send(JSON.stringify(object)); count++; }
+  }
+  return count;
+}
+
+async function currentGrant(deviceId) {
+  const [rows] = await pool.query(
+    'SELECT * FROM grants WHERE device_id = ? AND end_at > ? ORDER BY end_at DESC LIMIT 1',
+    [deviceId, now()]);
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    type: 'grant',
+    payload: row.payload_b64,
+    signature: row.signature,
+    grantId: row.grant_id,
+    endAt: Number(row.end_at)
+  };
+}
+
+async function makeGrant(device, minutes, message) {
+  const issuedAt = now();
+  const grant = {
+    v: 1,
+    grantId: crypto.randomUUID(),
+    deviceId: device.device_id,
+    issuedAt,
+    startAt: issuedAt,
+    endAt: issuedAt + minutes * 60_000,
+    minutes,
+    message: String(message || '家长临时授权').slice(0, 200)
+  };
+  const bytes = Buffer.from(JSON.stringify(grant), 'utf8');
+  const payload = bytes.toString('base64');
+  const signature = crypto.createHmac('sha256', device.device_secret).update(bytes).digest('hex');
+  await pool.query(
+    'INSERT INTO grants (grant_id, device_id, payload_b64, signature, start_at, end_at, created_at) VALUES (?,?,?,?,?,?,?)',
+    [grant.grantId, device.device_id, payload, signature, grant.startAt, grant.endAt, issuedAt]);
+  return { type: 'grant', payload, signature, grantId: grant.grantId, endAt: grant.endAt };
+}
+
+function httpsJson(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      family: 4,
+      timeout: 10_000,
+      headers: { 'User-Agent': 'tvguard-cloud/0.1' }
+    }, res => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(data)); }
+        catch (e) { reject(new Error('wechat api returned non-json status ' + res.statusCode)); }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('wechat api timeout')));
+    req.on('error', reject);
+  });
+}
+
+async function wechatOpenId(code) {
+  if (MOCK_WECHAT) return { openid: 'mock-' + sha256(String(code || 'mock')).slice(0, 24) };
+  if (!WX_APPID || !WX_SECRET) throw new Error('WX_APPID/WX_SECRET not configured');
+  const url = new URL('https://api.weixin.qq.com/sns/jscode2session');
+  url.searchParams.set('appid', WX_APPID);
+  url.searchParams.set('secret', WX_SECRET);
+  url.searchParams.set('js_code', code);
+  url.searchParams.set('grant_type', 'authorization_code');
+  let data;
+  try {
+    data = await httpsJson(url);
+  } catch (e) {
+    const cause = e && e.cause;
+    e.message = 'wechat api connection failed: ' + (e.message || 'unknown') +
+      (cause && cause.code ? ' (' + cause.code + ')' : '');
+    throw e;
+  }
+  if (!data.openid) {
+    const error = new Error(data.errmsg || 'code2Session failed');
+    error.errcode = data.errcode;
+    throw error;
+  }
+  return { openid: data.openid, unionid: data.unionid || null };
+}
+
+async function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_BODY) { reject(new Error('body too large')); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
+      catch { reject(new Error('invalid json')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function json(res, status, body) {
+  const data = Buffer.from(JSON.stringify(body));
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': data.length,
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization,content-type,x-device-id',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS'
+  });
+  res.end(data);
+}
+
+async function handle(req, res) {
+  if (req.method === 'OPTIONS') return json(res, 204, {});
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+
+  if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) {
+    return json(res, 200, { ok: true, service: 'tvguard-cloud', time: now() });
+  }
+
+  // TV: register, get bind code + device credentials.
+  if (req.method === 'POST' && url.pathname === '/api/device/register') {
+    const body = await readJson(req);
+    const deviceId = String(body.deviceId || '').trim();
+    const name = String(body.name || 'Android TV').slice(0, 120);
+    const appVersion = String(body.appVersion || '').slice(0, 60);
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(deviceId)) {
+      return json(res, 400, { error: 'invalid deviceId' });
+    }
+    const [existing] = await pool.query('SELECT * FROM devices WHERE device_id = ? LIMIT 1', [deviceId]);
+    if (existing[0] && existing[0].bound_at > 0) {
+      return json(res, 409, { error: 'device already bound' });
+    }
+    const token = randomToken(32);
+    const secret = crypto.randomBytes(32).toString('hex');
+    let bindCode;
+    for (let i = 0; i < 5; i++) {
+      bindCode = code6();
+      const [conflict] = await pool.query('SELECT device_id FROM devices WHERE bind_code = ? LIMIT 1', [bindCode]);
+      if (!conflict[0] || conflict[0].device_id === deviceId) break;
+      bindCode = null;
+    }
+    if (!bindCode) return json(res, 503, { error: 'could not allocate bind code' });
+    const createdAt = now();
+    const bindExpires = createdAt + BIND_TTL_MS;
+    await pool.query(
+      `INSERT INTO devices (device_id,name,app_version,token_hash,device_secret,bind_code,bind_expires,created_at,last_seen)
+       VALUES (?,?,?,?,?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE name=VALUES(name),app_version=VALUES(app_version),token_hash=VALUES(token_hash),
+         device_secret=VALUES(device_secret),bind_code=VALUES(bind_code),bind_expires=VALUES(bind_expires),last_seen=VALUES(last_seen)`,
+      [deviceId, name, appVersion, sha256(token), secret, bindCode, bindExpires, createdAt, createdAt]);
+    return json(res, 200, {
+      ok: true, deviceId, token, secret, bindCode, bindExpiresAt: bindExpires,
+      apiVersion: 1, wsUrl: PUBLIC_WSS_URL
+    });
+  }
+
+  // TV: poll bind/credential/grant state.
+  if (req.method === 'GET' && url.pathname === '/api/device/status') {
+    const device = await authenticateDevice(req);
+    if (!device) return json(res, 401, { error: 'device unauthorized' });
+    const grant = await currentGrant(device.device_id);
+    return json(res, 200, {
+      ok: true,
+      bound: Number(device.bound_at) > 0,
+      deviceId: device.device_id,
+      name: device.name,
+      entitlementUntil: Number(device.entitlement_until),
+      wsUrl: PUBLIC_WSS_URL,
+      grant
+    });
+  }
+
+  // Mini program: exchange wx.login code for an API session.
+  if (req.method === 'POST' && url.pathname === '/api/auth/login') {
+    const body = await readJson(req);
+    const wxOpenid = String(req.headers['x-wx-openid'] || '').trim();
+    const wxUnionid = String(req.headers['x-wx-unionid'] || '').trim();
+    let identity;
+    if (wxOpenid) {
+      // Injected by WeChat Cloud Run for wx.cloud.callContainer.
+      identity = { openid: wxOpenid, unionid: wxUnionid || null };
+    } else {
+      const code = String(body.code || '').trim();
+      if (!code) return json(res, 400, { error: 'missing code or X-WX-OPENID' });
+      try { identity = await wechatOpenId(code); }
+      catch (e) {
+        console.error('wechat login failed', { errcode: e.errcode, errmsg: e.message, cause: e.cause && { code: e.cause.code, errno: e.cause.errno, syscall: e.cause.syscall, hostname: e.cause.hostname } });
+        return json(res, 401, { error: e.message || 'wechat login failed' });
+      }
+    }
+    const token = randomToken(32);
+    const expiresAt = now() + SESSION_TTL_MS;
+    await pool.query('INSERT INTO sessions (token_hash,openid,expires_at,created_at) VALUES (?,?,?,?)',
+      [sha256(token), identity.openid, expiresAt, now()]);
+    return json(res, 200, { ok: true, token, openid: identity.openid, expiresAt });
+  }
+
+  // Mini program: bind a TV to the current WeChat user.
+  if (req.method === 'POST' && url.pathname === '/api/bind') {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const body = await readJson(req);
+    const code = normalizeCode(body.code);
+    if (!code) return json(res, 400, { error: 'missing bind code' });
+    const [rows] = await pool.query(
+      'SELECT * FROM devices WHERE bind_code = ? AND bind_expires > ? LIMIT 1', [code, now()]);
+    const device = rows[0];
+    if (!device) return json(res, 404, { error: '绑定码不存在或已过期' });
+    if (Number(device.bound_at) > 0) return json(res, 409, { error: '设备已绑定' });
+    await pool.query(
+      'UPDATE devices SET openid=?, bound_at=?, bind_code=NULL, bind_expires=0 WHERE device_id=?',
+      [session.openid, now(), device.device_id]);
+    return json(res, 200, { ok: true, deviceId: device.device_id, name: device.name });
+  }
+
+  // Mini program: list my TVs.
+  if (req.method === 'GET' && url.pathname === '/api/devices') {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const [rows] = await pool.query(
+      'SELECT device_id,name,last_seen,entitlement_until,created_at FROM devices WHERE openid=? ORDER BY created_at DESC',
+      [session.openid]);
+    const devices = [];
+    for (const row of rows) {
+      const active = await currentGrant(row.device_id);
+      devices.push({
+        deviceId: row.device_id,
+        name: row.name,
+        online: (online.get(row.device_id) || new Set()).size > 0,
+        lastSeen: Number(row.last_seen),
+        entitlementUntil: Number(row.entitlement_until),
+        activeGrant: active ? { grantId: active.grantId, endAt: active.endAt } : null
+      });
+    }
+    return json(res, 200, { ok: true, devices });
+  }
+
+  // Mini program: grant a temporary unlock.
+  const grantMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9_-]{8,64})\/grant$/);
+  if (req.method === 'POST' && grantMatch) {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const deviceId = grantMatch[1];
+    const [rows] = await pool.query('SELECT * FROM devices WHERE device_id=? AND openid=? LIMIT 1',
+      [deviceId, session.openid]);
+    const device = rows[0];
+    if (!device) return json(res, 404, { error: 'device not found' });
+    if (REQUIRE_ENTITLEMENT && Number(device.entitlement_until) < now()) {
+      return json(res, 402, { error: 'remote entitlement expired' });
+    }
+    const body = await readJson(req);
+    const minutes = Math.max(1, Math.min(MAX_GRANT_MINUTES, Number(body.minutes) || 120));
+    const message = String(body.message || '家长临时授权').slice(0, 200);
+    const envelope = await makeGrant(device, minutes, message);
+    const delivered = broadcast(deviceId, envelope);
+    return json(res, 200, { ok: true, grantId: envelope.grantId, endAt: envelope.endAt, delivered });
+  }
+
+  // Mini program: revoke by issuing an immediate zero grant is intentionally not implemented;
+  // close all connections and expire by setting endAt in a future revision.
+  return json(res, 404, { error: 'not found' });
+}
+
+const server = http.createServer((req, res) => {
+  handle(req, res).catch(error => {
+    console.error('request failed', error);
+    if (!res.headersSent) json(res, 500, { error: 'internal error' });
+  });
+});
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8192 });
+wss.on('connection', ws => {
+  let deviceId = null;
+  const authTimer = setTimeout(() => { if (!deviceId) ws.close(4001, 'auth timeout'); }, 10_000);
+  ws.on('message', async raw => {
+    if (deviceId) return;
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { ws.close(4002, 'invalid json'); return; }
+    if (msg.type !== 'auth' || msg.v !== 1) { ws.close(4003, 'auth required'); return; }
+    const token = String(msg.token || '');
+    const id = String(msg.deviceId || '');
+    try {
+      const [rows] = await pool.query('SELECT * FROM devices WHERE device_id=? LIMIT 1', [id]);
+      const device = rows[0];
+      if (!device || !safeEqual(device.token_hash, sha256(token)) || Number(device.bound_at) <= 0) {
+        send(ws, { type: 'error', message: 'authentication failed' });
+        ws.close(4003, 'authentication failed');
+        return;
+      }
+      deviceId = id;
+      clearTimeout(authTimer);
+      if (!online.has(deviceId)) online.set(deviceId, new Set());
+      online.get(deviceId).add(ws);
+      await pool.query('UPDATE devices SET last_seen=? WHERE device_id=?', [now(), deviceId]);
+      send(ws, { type: 'hello', v: 1, serverTime: now() });
+      const grant = await currentGrant(deviceId);
+      if (grant) send(ws, grant);
+      console.log(`device online ${deviceId}; connections=${online.get(deviceId).size}`);
+    } catch (e) {
+      console.error('ws auth failed', e);
+      ws.close(1011, 'server error');
+    }
+  });
+  ws.on('close', () => {
+    clearTimeout(authTimer);
+    if (deviceId && online.has(deviceId)) {
+      online.get(deviceId).delete(ws);
+      if (online.get(deviceId).size === 0) online.delete(deviceId);
+    }
+  });
+  ws.on('error', () => {});
+});
+
+initDb()
+  .then(() => server.listen(PORT, '0.0.0.0', () => {
+    console.log(`tvguard cloud listening on :${PORT}`);
+    console.log(`wss public url: ${PUBLIC_WSS_URL}`);
+  }))
+  .catch(error => { console.error('database init failed', error); process.exit(1); });

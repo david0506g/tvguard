@@ -1,0 +1,4 @@
+{
+  "desc": "TV Guard remote grant mini program",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

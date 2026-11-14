@@ -1,0 +1,35 @@
+CREATE TABLE IF NOT EXISTS devices (
+  device_id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(128) NOT NULL DEFAULT '',
+  app_version VARCHAR(64) NOT NULL DEFAULT '',
+  token_hash CHAR(64) NOT NULL,
+  device_secret CHAR(64) NOT NULL,
+  bind_code VARCHAR(12) NULL,
+  bind_expires BIGINT NOT NULL DEFAULT 0,
+  openid VARCHAR(128) NULL,
+  bound_at BIGINT NOT NULL DEFAULT 0,
+  created_at BIGINT NOT NULL,
+  last_seen BIGINT NOT NULL DEFAULT 0,
+  entitlement_until BIGINT NOT NULL DEFAULT 0,
+  KEY idx_bind_code (bind_code),
+  KEY idx_openid (openid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash CHAR(64) PRIMARY KEY,
+  openid VARCHAR(128) NOT NULL,
+  expires_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  KEY idx_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS grants (
+  grant_id VARCHAR(64) PRIMARY KEY,
+  device_id VARCHAR(64) NOT NULL,
+  payload_b64 TEXT NOT NULL,
+  signature CHAR(64) NOT NULL,
+  start_at BIGINT NOT NULL,
+  end_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  KEY idx_device_end (device_id, end_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

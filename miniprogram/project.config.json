@@ -1,0 +1,15 @@
+{
+  "description": "TV Guard remote grant mini program",
+  "packOptions": { "ignore": [] },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true
+  },
+  "compileType": "miniprogram",
+  "appid": "wx0a865abff4535754",
+  "projectname": "tvguard-mini",
+  "miniprogramRoot": "./"
+}
