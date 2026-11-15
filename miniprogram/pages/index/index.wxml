@@ -11,6 +11,7 @@
       <button class="btn secondary" bindtap="bindDevice" loading="{{busy}}">手动绑定</button>
     </block>
     <view wx:if="{{message}}" class="error">{{message}}</view>
+    <button wx:if="{{message}}" class="btn secondary" size="mini" bindtap="retryLoad">重试</button>
   </view>
 
   <view class="card">

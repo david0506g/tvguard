@@ -21,8 +21,9 @@ function request(path, options = {}) {
       method: options.method || 'GET',
       header,
       data: options.data,
+      timeout: 15000,
       success: onSuccess,
-      fail: reject
+      fail: () => reject(new Error('云服务连接超时，请重试'))
     });
   });
 }

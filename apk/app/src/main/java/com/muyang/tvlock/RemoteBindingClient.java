@@ -5,6 +5,9 @@ import android.os.Build;
 import android.text.TextUtils;
 import android.util.Log;
 
+import com.muyang.tvguard.remote.RemoteGrantManager;
+import com.muyang.tvguard.remote.RemotePauseManager;
+
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -101,6 +104,24 @@ public final class RemoteBindingClient {
         JSONObject body = new JSONObject();
         body.put("windows", windows);
         request(context, "POST", "/api/device/windows", body, true);
+    }
+
+    /** HTTP fallback for a missed/dropped WSS command. */
+    public static void syncRemoteState(Context context) throws Exception {
+        if (!Store.isRemoteBound(context)) {
+            return;
+        }
+        JSONObject response = request(context, "GET", "/api/device/status", null, true);
+        JSONObject pause = response.optJSONObject("pause");
+        if (pause != null) {
+            RemotePauseManager.handlePauseEnvelope(context,
+                    pause.optString("payload", ""), pause.optString("signature", ""));
+        }
+        JSONObject grant = response.optJSONObject("grant");
+        if (grant != null) {
+            RemoteGrantManager.handleEnvelope(context,
+                    grant.optString("payload", ""), grant.optString("signature", ""));
+        }
     }
 
     /** Blocking; call from a worker thread. Reports duration only, never content. */

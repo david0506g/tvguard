@@ -146,9 +146,11 @@ public final class GuardService extends Service {
                     GuardRepair.ensureAccessibility(GuardService.this);
                 }
                 UsageTracker.tick(GuardService.this);
-                if (Store.isRemoteBound(GuardService.this)
-                        && UsageTracker.isReportDue(GuardService.this)) {
-                    reportUsage();
+                if (Store.isRemoteBound(GuardService.this)) {
+                    syncRemoteState();
+                    if (UsageTracker.isReportDue(GuardService.this)) {
+                        reportUsage();
+                    }
                 }
             }
             handler.postDelayed(this, 60_000L);
@@ -448,6 +450,24 @@ public final class GuardService extends Service {
             pauseReceiverRegistered = true;
         } catch (Exception e) {
             Log.w(TAG, "Pause receiver registration failed", e);
+        }
+    }
+
+    private void syncRemoteState() {
+        ExecutorService executor = telemetryExecutor;
+        if (executor == null || executor.isShutdown()) {
+            return;
+        }
+        try {
+            executor.execute(() -> {
+                try {
+                    RemoteBindingClient.syncRemoteState(GuardService.this);
+                } catch (Exception e) {
+                    Log.w(TAG, "Remote state sync failed", e);
+                }
+            });
+        } catch (Exception e) {
+            Log.w(TAG, "Remote state sync scheduling failed", e);
         }
     }
 

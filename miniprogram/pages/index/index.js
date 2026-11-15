@@ -8,30 +8,43 @@ function request(path, options = {}) {
     'content-type': 'application/json',
     authorization: token ? `Bearer ${token}` : ''
   }, options.header || {});
+  const method = options.method || 'GET';
+  const canRetry = method === 'GET' && options.retry !== false;
   return new Promise((resolve, reject) => {
     const onSuccess = (res) => {
       if (res.statusCode >= 200 && res.statusCode < 300) resolve(res.data || {});
       else reject(new Error((res.data && res.data.error) || `请求失败 (${res.statusCode})`));
     };
+    const fail = (err) => {
+      if (canRetry) {
+        setTimeout(() => {
+          request(path, { ...options, retry: false }).then(resolve, reject);
+        }, 800);
+        return;
+      }
+      reject(new Error('云服务连接超时，请重试'));
+    };
     if (wx.cloud && wx.cloud.callContainer) {
       wx.cloud.callContainer({
         config: { env: config.env },
         path,
-        method: options.method || 'GET',
+        method,
+        timeout: 15000,
         header,
         data: options.data,
         success: onSuccess,
-        fail: reject
+        fail
       });
       return;
     }
     wx.request({
       url: config.apiBase + path,
-      method: options.method || 'GET',
+      method,
+      timeout: 15000,
       header,
       data: options.data,
       success: onSuccess,
-      fail: reject
+      fail
     });
   });
 }
@@ -65,6 +78,11 @@ Page({
       clearInterval(this._refreshTimer);
       this._refreshTimer = null;
     }
+  },
+
+  retryLoad() {
+    this.setData({ message: '' });
+    this.ensureLoginThenLoad();
   },
 
   async ensureLoginThenLoad() {

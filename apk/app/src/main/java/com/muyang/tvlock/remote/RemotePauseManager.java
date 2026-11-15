@@ -6,6 +6,7 @@ import android.util.Base64;
 import android.util.Log;
 
 import com.muyang.tvguard.CryptoUtil;
+import com.muyang.tvguard.GuardService;
 import com.muyang.tvguard.Store;
 
 import org.json.JSONObject;
@@ -44,7 +45,11 @@ public final class RemotePauseManager {
             Log.w(TAG, "Invalid pause payload", e);
             return false;
         }
-        if (!Store.getDeviceId(app).equals(pause.deviceId) || !pause.active(System.currentTimeMillis())) {
+        long now = System.currentTimeMillis();
+        // Server clocks can be a few seconds ahead; a pause must take effect now.
+        if (!Store.getDeviceId(app).equals(pause.deviceId)
+                || pause.endAt <= now
+                || pause.startAt > now + 5 * 60_000L) {
             return false;
         }
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -53,6 +58,12 @@ public final class RemotePauseManager {
                 .commit();
         Log.i(TAG, "Pause accepted: " + pause.pauseId + ", remaining="
                 + pause.remainingMs(System.currentTimeMillis()) / 1000 + "s");
+        // Do not rely only on the service receiver: WSS may be running while the
+        // guard was stopped. Mark locked and start the service explicitly.
+        if (!Store.isLocked(app)) {
+            Store.markLocked(app, "家长临时禁止");
+        }
+        GuardService.start(app, GuardService.ACTION_ENFORCE);
         notifyUpdate(app);
         return true;
     }
@@ -113,7 +124,8 @@ public final class RemotePauseManager {
 
     public static boolean isActive(Context context) {
         RemotePause pause = current(context);
-        return pause != null && pause.active(System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        return pause != null && pause.endAt > now && pause.startAt <= now + 5 * 60_000L;
     }
 
     public static long remainingMs(Context context) {
