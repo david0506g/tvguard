@@ -121,6 +121,9 @@ async function authenticateSession(req) {
     'SELECT openid, expires_at FROM sessions WHERE token_hash = ? LIMIT 1', [sha256(token)]);
   const row = rows[0];
   if (!row || Number(row.expires_at) < now()) return null;
+  const wxOpenid = String(req.headers['x-wx-openid'] || '').trim();
+  // A cached session must not be usable by a different WeChat account on the same phone.
+  if (wxOpenid && wxOpenid !== row.openid) return null;
   return { token, openid: row.openid };
 }
 

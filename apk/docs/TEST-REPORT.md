@@ -36,7 +36,7 @@ SHA-256：`a0806818e3c6cfcef2ad14af9886cc5fa5531ec3999022a316e092bb4e97a314`
 | 使用时长上报 | 通过 | 真实云端 `/api/devices` 已收到 `tv-4a9e...` 的 `usage`：今日亮屏、今日可观看、开机时长；电视端每 5 分钟上报 |
 | 临时停用 | 通过 | 真实云端下发 1 分钟 pause 后电视锁屏；允许时段内实测仍锁屏；解除后收到 `resume`；停用期间禁止自动解锁，软停用允许本地密码覆盖 |
 | 停用时钟容差/WSS 兜底 | 通过 | pause 允许 5 分钟时钟偏差；GuardService 每 60 秒 HTTP 拉取 pause/grant 状态，WSS 断开也能落地 |
-| 小程序云调用超时 | 已修复/待真机 | `callContainer` 15 秒超时、登录换新 code 重试两次、GET 重试一次；错误文案不再显示原始堆栈 |
+| 小程序云调用超时 | 机制已修正/待真机 | 不再使用 `wx.login`；token 按服务端 expiresAt 缓存；401 才重新认证一次；超时只提示并等待手动重试，不自动轮询 |
 | 小程序展示 | 代码检查通过 | 今日亮屏/可观看/开机时长、临时停用/解除按钮已接入，需小程序重新编译验证 |
 | 小程序管理允许时段 | 通过 | 云端 PUT windows 后电视 WSS 应用，`allow_windows` 更新；电视本地修改通过 `/api/device/windows` 回写，最后保存的一方生效 |
 | 首次时段上报 | 通过 | 新设备 `/api/device/windows/init` 写入本地时段，随后 GET windows 返回 `managed:true` |

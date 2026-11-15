@@ -2,52 +2,41 @@ const app = getApp();
 const config = require('../../config');
 
 function request(path, options = {}) {
-  const token = app.globalData.token || wx.getStorageSync('tvguard_token');
-  const header = Object.assign({
-    'X-WX-SERVICE': config.service,
-    'content-type': 'application/json',
-    authorization: token ? `Bearer ${token}` : ''
-  }, options.header || {});
-  const method = options.method || 'GET';
-  const canRetry = method === 'GET' && options.retry !== false;
-  return new Promise((resolve, reject) => {
+  return app.ensureToken().then((token) => new Promise((resolve, reject) => {
+    const method = options.method || 'GET';
+    const header = Object.assign({
+      'X-WX-SERVICE': config.service,
+      'content-type': 'application/json',
+      authorization: token ? `Bearer ${token}` : ''
+    }, options.header || {});
     const onSuccess = (res) => {
-      if (res.statusCode >= 200 && res.statusCode < 300) resolve(res.data || {});
-      else reject(new Error((res.data && res.data.error) || `请求失败 (${res.statusCode})`));
-    };
-    const fail = (err) => {
-      if (canRetry) {
-        setTimeout(() => {
-          request(path, { ...options, retry: false }).then(resolve, reject);
-        }, 800);
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        resolve(res.data || {});
         return;
       }
-      reject(new Error('云服务连接超时，请重试'));
+      // Only re-authenticate on a real 401, not on a timeout.
+      if (res.statusCode === 401 && !options.authRetried) {
+        app.clearAuth();
+        app.login(true).then(() => request(path, { ...options, authRetried: true }))
+          .then(resolve, reject);
+        return;
+      }
+      reject(new Error((res.data && res.data.error) || `请求失败 (${res.statusCode})`));
     };
-    if (wx.cloud && wx.cloud.callContainer) {
-      wx.cloud.callContainer({
-        config: { env: config.env },
-        path,
-        method,
-        timeout: 15000,
-        header,
-        data: options.data,
-        success: onSuccess,
-        fail
-      });
-      return;
-    }
-    wx.request({
-      url: config.apiBase + path,
+    const onFail = (err) => reject(new Error(app.friendlyError(err)));
+    wx.cloud.callContainer({
+      config: { env: config.env },
+      path,
       method,
-      timeout: 15000,
+      timeout: 20000,
       header,
       data: options.data,
       success: onSuccess,
-      fail
+      fail: onFail
     });
-  });
+  }));
 }
+
 
 Page({
   data: {
@@ -62,22 +51,6 @@ Page({
 
   onShow() {
     this.ensureLoginThenLoad();
-    if (this._refreshTimer) clearInterval(this._refreshTimer);
-    this._refreshTimer = setInterval(() => this.loadDevices(), 60_000);
-  },
-
-  onHide() {
-    if (this._refreshTimer) {
-      clearInterval(this._refreshTimer);
-      this._refreshTimer = null;
-    }
-  },
-
-  onUnload() {
-    if (this._refreshTimer) {
-      clearInterval(this._refreshTimer);
-      this._refreshTimer = null;
-    }
   },
 
   retryLoad() {
@@ -90,7 +63,7 @@ Page({
       await app.login();
       await this.loadDevices();
     } catch (e) {
-      this.setData({ message: e.message || '登录失败' });
+      this.setData({ message: e.message || '云服务暂不可用，请手动重试' });
     }
   },
 
@@ -129,7 +102,7 @@ Page({
       });
       this.setData({ devices, message: '' });
     } catch (e) {
-      this.setData({ message: e.message || '加载设备失败' });
+      this.setData({ message: e.message || '加载设备失败，请手动重试' });
     }
   },
 
