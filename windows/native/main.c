@@ -20,8 +20,56 @@
 
 static HINSTANCE g_instance;
 static HWND g_hwnd, g_ip, g_port, g_install, g_log, g_status;
-static HFONT g_font, g_title_font, g_small_font;
+static HWND g_title, g_subtitle, g_version, g_section1, g_section2, g_section3;
+static HWND g_help, g_footer, g_ip_label, g_port_label, g_log_label;
+static HFONT g_font, g_title_font, g_section_font, g_small_font, g_log_font;
 static HBRUSH g_bg_brush, g_card_brush, g_edit_brush;
+static COLORREF g_status_color = RGB(142, 163, 184);
+
+#define C_BG RGB(7, 17, 31)
+#define C_CARD RGB(15, 34, 50)
+#define C_BORDER RGB(35, 58, 79)
+#define C_TEXT RGB(232, 241, 250)
+#define C_MUTED RGB(142, 163, 184)
+#define C_FAINT RGB(100, 125, 147)
+#define C_GOLD RGB(233, 185, 107)
+#define C_GREEN RGB(112, 215, 161)
+#define C_RED RGB(255, 155, 139)
+
+static HWND make_static(HWND parent, const wchar_t *text, int x, int y, int w, int h, DWORD style) {
+    return CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE | style,
+        x, y, w, h, parent, NULL, g_instance, NULL);
+}
+
+static void draw_card(HDC dc, const RECT *r) {
+    HBRUSH brush = CreateSolidBrush(C_CARD);
+    HPEN pen = CreatePen(PS_SOLID, 1, C_BORDER);
+    HGDIOBJ old_brush = SelectObject(dc, brush);
+    HGDIOBJ old_pen = SelectObject(dc, pen);
+    RoundRect(dc, r->left, r->top, r->right, r->bottom, 18, 18);
+    SelectObject(dc, old_brush);
+    SelectObject(dc, old_pen);
+    DeleteObject(brush);
+    DeleteObject(pen);
+}
+
+static void draw_logo(HDC dc) {
+    HBRUSH brush = CreateSolidBrush(C_GOLD);
+    HPEN pen = CreatePen(PS_SOLID, 1, RGB(255, 224, 160));
+    HGDIOBJ old_brush = SelectObject(dc, brush);
+    HGDIOBJ old_pen = SelectObject(dc, pen);
+    RoundRect(dc, 30, 26, 84, 80, 17, 17);
+    SelectObject(dc, old_brush);
+    SelectObject(dc, old_pen);
+    DeleteObject(brush);
+    DeleteObject(pen);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(23, 35, 49));
+    HFONT old_font = SelectObject(dc, g_title_font);
+    RECT r = {30, 26, 84, 80};
+    DrawTextW(dc, L"TV", -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    SelectObject(dc, old_font);
+}
 static wchar_t g_runtime_dir[MAX_PATH];
 static wchar_t g_adb_path[MAX_PATH];
 static wchar_t g_apk_path[MAX_PATH];
@@ -239,79 +287,83 @@ static DWORD WINAPI install_thread(LPVOID param) {
 }
 
 static void layout(HWND hwnd) {
-    RECT r;
-    GetClientRect(hwnd, &r);
-    int w = r.right - r.left;
-    int margin = 28;
-    int inputY = 410;
-    MoveWindow(g_ip, 140, inputY, 300, 32, TRUE);
-    MoveWindow(g_port, 470, inputY, 100, 32, TRUE);
-    MoveWindow(g_install, 600, inputY - 4, 220, 42, TRUE);
-    MoveWindow(g_status, 140, inputY + 52, 680, 24, TRUE);
-    MoveWindow(g_log, margin, inputY + 100, w - margin * 2, r.bottom - (inputY + 100) - 28, TRUE);
+    (void)hwnd;
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_CREATE: {
         g_hwnd = hwnd;
-        g_bg_brush = CreateSolidBrush(RGB(7, 17, 31));
-        g_card_brush = CreateSolidBrush(RGB(16, 35, 55));
+        g_bg_brush = CreateSolidBrush(C_BG);
+        g_card_brush = CreateSolidBrush(C_CARD);
         g_edit_brush = CreateSolidBrush(RGB(7, 21, 34));
-        g_font = CreateFontW(-18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        g_font = CreateFontW(-17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
         g_title_font = CreateFontW(-30, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
-        g_small_font = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        g_section_font = CreateFontW(-17, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+        g_small_font = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+        g_log_font = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY, FIXED_PITCH, L"Consolas");
 
-        CreateWindowExW(0, L"STATIC", L"TVGuard 安装助手", WS_CHILD | WS_VISIBLE,
-            28, 22, 600, 42, hwnd, NULL, g_instance, NULL);
-        CreateWindowExW(0, L"STATIC", L"电视守护 · 一条龙 ADB 安装与授权", WS_CHILD | WS_VISIBLE,
-            30, 70, 600, 24, hwnd, NULL, g_instance, NULL);
+        g_title = make_static(hwnd, L"TVGuard 安装助手", 98, 22, 540, 42, SS_LEFT);
+        g_subtitle = make_static(hwnd, L"电视守护 · 一条龙 ADB 安装与授权", 100, 66, 540, 22, SS_LEFT);
+        g_version = make_static(hwnd, L"TVGuard 2.1.3", 680, 32, 170, 22, SS_RIGHT);
 
-        CreateWindowExW(0, L"STATIC",
-            L"1. 电视和电脑连接同一个 Wi-Fi / 局域网。\r\n"
-            L"2. 电视：设置 → 关于 → 产品型号，连续点击 7 次进入开发者模式。\r\n"
-            L"3. 电视：开发者选项 → ADB 调试 / 网络调试，打开。\r\n"
-            L"4. 电视弹出「允许 USB 调试」时，用遥控器选择允许。\r\n"
-            L"5. 输入电视 IP，默认端口 5555，然后点击连接并安装。",
-            WS_CHILD | WS_VISIBLE | SS_LEFT,
-            30, 110, 760, 170, hwnd, NULL, g_instance, NULL);
+        g_section1 = make_static(hwnd, L"1  准备电视", 50, 130, 720, 24, SS_LEFT);
+        g_help = make_static(hwnd,
+            L"· 电视和电脑连接同一个 Wi-Fi / 局域网。\r\n"
+            L"· 设置 → 关于 → 产品型号，连续点击 7 次进入开发者模式。\r\n"
+            L"· 开发者选项 → ADB 调试 / 网络调试，打开。\r\n"
+            L"· 电视弹出「允许 USB 调试」时，用遥控器选择允许。",
+            50, 160, 780, 104, SS_LEFT);
 
-        CreateWindowExW(0, L"STATIC", L"电视 IP", WS_CHILD | WS_VISIBLE,
-            30, 414, 100, 24, hwnd, NULL, g_instance, NULL);
+        g_section2 = make_static(hwnd, L"2  连接并安装", 50, 305, 720, 24, SS_LEFT);
+        g_ip_label = make_static(hwnd, L"电视 IP", 50, 343, 100, 22, SS_LEFT);
         g_ip = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-            140, 410, 300, 32, hwnd, (HMENU)ID_IP, g_instance, NULL);
-        CreateWindowExW(0, L"STATIC", L"端口", WS_CHILD | WS_VISIBLE,
-            420, 414, 40, 24, hwnd, NULL, g_instance, NULL);
+            50, 368, 280, 34, hwnd, (HMENU)ID_IP, g_instance, NULL);
+        g_port_label = make_static(hwnd, L"端口", 350, 343, 60, 22, SS_LEFT);
         g_port = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"5555",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_NUMBER,
-            470, 410, 100, 32, hwnd, (HMENU)ID_PORT, g_instance, NULL);
+            350, 368, 90, 34, hwnd, (HMENU)ID_PORT, g_instance, NULL);
         g_install = CreateWindowExW(0, L"BUTTON", L"连接并安装",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            600, 406, 220, 42, hwnd, (HMENU)ID_INSTALL, g_instance, NULL);
-        g_status = CreateWindowExW(0, L"STATIC", L"等待开始",
-            WS_CHILD | WS_VISIBLE | SS_LEFT,
-            140, 462, 680, 24, hwnd, (HMENU)ID_STATUS, g_instance, NULL);
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
+            460, 360, 230, 46, hwnd, (HMENU)ID_INSTALL, g_instance, NULL);
+        g_status = make_static(hwnd, L"等待开始", 50, 416, 760, 24, SS_LEFT);
 
-        CreateWindowExW(0, L"STATIC", L"安装日志", WS_CHILD | WS_VISIBLE,
-            30, 500, 100, 24, hwnd, NULL, g_instance, NULL);
-        g_log = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"准备就绪。内置 ADB 和 TVGuard APK，无需额外安装。",
+        g_section3 = make_static(hwnd, L"安装日志", 50, 477, 720, 24, SS_LEFT);
+        g_log = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT",
+            L"准备就绪。内置 ADB 和 TVGuard APK，无需额外安装。",
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
-            30, 530, 760, 170, hwnd, (HMENU)ID_LOG, g_instance, NULL);
+            50, 505, 780, 170, hwnd, (HMENU)ID_LOG, g_instance, NULL);
+        g_footer = make_static(hwnd,
+            L"内置 ADB · TVGuard 2.1.3 · 安装完成后请在电视上设置密码并启用无障碍",
+            30, 725, 820, 20, SS_LEFT);
 
-        for (HWND child = GetWindow(hwnd, GW_CHILD); child; child = GetWindow(child, GW_HWNDNEXT)) {
-            SendMessageW(child, WM_SETFONT, (WPARAM)g_font, TRUE);
-        }
+        SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
+        SendMessageW(g_subtitle, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_version, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_section1, WM_SETFONT, (WPARAM)g_section_font, TRUE);
+        SendMessageW(g_section2, WM_SETFONT, (WPARAM)g_section_font, TRUE);
+        SendMessageW(g_section3, WM_SETFONT, (WPARAM)g_section_font, TRUE);
+        SendMessageW(g_help, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_footer, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_ip_label, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_port_label, WM_SETFONT, (WPARAM)g_small_font, TRUE);
         SendMessageW(g_ip, WM_SETFONT, (WPARAM)g_font, TRUE);
         SendMessageW(g_port, WM_SETFONT, (WPARAM)g_font, TRUE);
-        SendMessageW(g_log, WM_SETFONT, (WPARAM)g_small_font, TRUE);
         SendMessageW(g_install, WM_SETFONT, (WPARAM)g_font, TRUE);
+        SendMessageW(g_status, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_log, WM_SETFONT, (WPARAM)g_log_font, TRUE);
+        SendMessageW(g_log, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(8, 8));
         return 0;
     }
     case WM_APP_LOG: {
@@ -335,7 +387,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case 4: text = L"安装失败"; break;
         case 5: text = L"安装完成"; break;
         }
+        if (wParam == 1 || wParam == 2 || wParam == 3) g_status_color = C_GOLD;
+        else if (wParam == 4) g_status_color = C_RED;
+        else if (wParam == 5) g_status_color = C_GREEN;
         SetWindowTextW(g_status, text);
+        InvalidateRect(g_status, NULL, TRUE);
         if (wParam == 4 || wParam == 5) {
             EnableWindow(g_install, TRUE);
             SetWindowTextW(g_install, L"连接并安装");
@@ -367,15 +423,85 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         return 0;
     case WM_CTLCOLORSTATIC: {
         HDC hdc = (HDC)wParam;
-        SetTextColor(hdc, RGB(226, 238, 249));
-        SetBkColor(hdc, RGB(16, 35, 55));
+        HWND ctl = (HWND)lParam;
+        if (ctl == g_log) {
+            SetTextColor(hdc, C_TEXT);
+            SetBkColor(hdc, RGB(7, 21, 34));
+            return (LRESULT)g_edit_brush;
+        }
+        SetBkMode(hdc, OPAQUE);
+        if (ctl == g_section1 || ctl == g_section2 || ctl == g_section3) {
+            SetTextColor(hdc, C_GOLD);
+        } else if (ctl == g_status) {
+            SetTextColor(hdc, g_status_color);
+        } else if (ctl == g_title) {
+            SetTextColor(hdc, C_TEXT);
+        } else if (ctl == g_subtitle || ctl == g_version || ctl == g_footer) {
+            SetTextColor(hdc, C_MUTED);
+        } else {
+            SetTextColor(hdc, C_MUTED);
+        }
+        if (ctl == g_title || ctl == g_subtitle || ctl == g_version || ctl == g_footer) {
+            SetBkColor(hdc, C_BG);
+            return (LRESULT)g_bg_brush;
+        }
+        SetBkColor(hdc, C_CARD);
         return (LRESULT)g_card_brush;
     }
-    case WM_CTLCOLOREDIT: {
-        HDC hdc = (HDC)wParam;
-        SetTextColor(hdc, RGB(232, 241, 250));
-        SetBkColor(hdc, RGB(7, 21, 34));
-        return (LRESULT)g_edit_brush;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(hwnd, &ps);
+        RECT client;
+        GetClientRect(hwnd, &client);
+        FillRect(dc, &client, g_bg_brush);
+        RECT card1 = {28, 112, 852, 280};
+        RECT card2 = {28, 289, 852, 449};
+        RECT card3 = {28, 461, 852, 706};
+        draw_card(dc, &card1);
+        draw_card(dc, &card2);
+        draw_card(dc, &card3);
+        HPEN line = CreatePen(PS_SOLID, 1, C_BORDER);
+        HGDIOBJ old = SelectObject(dc, line);
+        MoveToEx(dc, 28, 100, NULL);
+        LineTo(dc, 852, 100);
+        SelectObject(dc, old);
+        DeleteObject(line);
+        draw_logo(dc);
+        EndPaint(hwnd, &ps);
+        return 0;
+    }
+    case WM_DRAWITEM: {
+        DRAWITEMSTRUCT *dis = (DRAWITEMSTRUCT *)lParam;
+        if (dis && dis->CtlID == ID_INSTALL) {
+            BOOL disabled = (dis->itemState & ODS_DISABLED) != 0;
+            BOOL selected = (dis->itemState & ODS_SELECTED) != 0;
+            COLORREF fill = disabled ? RGB(45, 64, 78) : (selected ? RGB(210, 160, 85) : C_GOLD);
+            HBRUSH brush = CreateSolidBrush(fill);
+            HPEN pen = CreatePen(PS_SOLID, 1, fill);
+            HGDIOBJ old_brush = SelectObject(dis->hDC, brush);
+            HGDIOBJ old_pen = SelectObject(dis->hDC, pen);
+            RoundRect(dis->hDC, dis->rcItem.left, dis->rcItem.top,
+                dis->rcItem.right, dis->rcItem.bottom, 14, 14);
+            SelectObject(dis->hDC, old_brush);
+            SelectObject(dis->hDC, old_pen);
+            DeleteObject(brush);
+            DeleteObject(pen);
+            SetBkMode(dis->hDC, TRANSPARENT);
+            SetTextColor(dis->hDC, disabled ? C_MUTED : RGB(23, 35, 49));
+            wchar_t text[128];
+            GetWindowTextW(dis->hwndItem, text, 128);
+            HFONT old_font = SelectObject(dis->hDC, g_font);
+            DrawTextW(dis->hDC, text, -1, &dis->rcItem,
+                DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            SelectObject(dis->hDC, old_font);
+            if (dis->itemState & ODS_FOCUS) {
+                RECT focus = dis->rcItem;
+                InflateRect(&focus, -4, -4);
+                DrawFocusRect(dis->hDC, &focus);
+            }
+            return TRUE;
+        }
+        break;
     }
     case WM_ERASEBKGND: {
         RECT r;
@@ -384,12 +510,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         return 1;
     }
     case WM_SIZE:
-        layout(hwnd);
+        InvalidateRect(hwnd, NULL, TRUE);
         return 0;
     case WM_DESTROY:
         if (g_font) DeleteObject(g_font);
         if (g_title_font) DeleteObject(g_title_font);
+        if (g_section_font) DeleteObject(g_section_font);
         if (g_small_font) DeleteObject(g_small_font);
+        if (g_log_font) DeleteObject(g_log_font);
         if (g_bg_brush) DeleteObject(g_bg_brush);
         if (g_card_brush) DeleteObject(g_card_brush);
         if (g_edit_brush) DeleteObject(g_edit_brush);
@@ -434,11 +562,17 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     wc.lpszClassName = L"TVGuardNativeInstaller";
     if (!RegisterClassExW(&wc)) return 1;
 
-    RECT rect = {0, 0, 860, 750};
-    AdjustWindowRect(&rect, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, FALSE);
+    RECT rect = {0, 0, 880, 780};
+    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
+    AdjustWindowRect(&rect, style, FALSE);
+    int win_w = rect.right - rect.left;
+    int win_h = rect.bottom - rect.top;
+    int screen_w = GetSystemMetrics(SM_CXSCREEN);
+    int screen_h = GetSystemMetrics(SM_CYSCREEN);
+    int win_x = (screen_w - win_w) / 2;
+    int win_y = (screen_h - win_h) / 2;
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, APP_TITLE,
-        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left, rect.bottom - rect.top,
+        style, win_x, win_y, win_w, win_h,
         NULL, NULL, instance, NULL);
     if (!hwnd) return 1;
     ShowWindow(hwnd, show);
