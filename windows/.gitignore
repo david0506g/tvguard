@@ -2,6 +2,3 @@
 .build/
 TVGuard-Installer-Windows-x64/
 TVGuard-Installer-Windows-x64.zip
-.DS_Store
-*.pdb
-TVGuard安装助手-Windows-x64.zip

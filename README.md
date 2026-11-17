@@ -187,10 +187,11 @@ dist/TVGuard-2.1.3.apk
 
 ## Windows 安装助手
 
-内置 Windows ADB 和 APK 的一次性安装工具：
+原生 Win32 安装工具，内置 ADB 和 APK，不再使用 300MB Electron 运行时：
 
-- 源码：`windows/`
+- 源码：`windows/native/main.c`
 - 便携包：`windows/TVGuard-Installer-Windows-x64.zip`
-- 解压后根目录只保留 `TVGuardInstaller.exe`；运行时在 `runtime\`，说明在 `docs\`。
-- 启动器自动带 `--no-sandbox`，输入电视 IP 后自动连接、安装和授权。
-- 需要 Windows 10 x64 或更高版本；未签名，SmartScreen 可能提示。
+- 解压后根目录只有 `TVGuardInstaller.exe`，其余在 `runtime\`、`docs\`
+- 约 23MB；输入电视 IP 自动连接、安装和授权
+- 需要 Windows 10 x64 或更高；未签名，SmartScreen 可能提示
+
