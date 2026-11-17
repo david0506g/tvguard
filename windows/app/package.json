@@ -1,0 +1,7 @@
+{
+  "name": "tvguard-installer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TVGuard Windows ADB installer",
+  "main": "main.js"
+}
