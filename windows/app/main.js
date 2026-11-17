@@ -23,7 +23,6 @@ function fatal(label, error) {
 }
 process.on('uncaughtException', (error) => { fatal('uncaughtException', error); });
 process.on('unhandledRejection', (error) => { fatal('unhandledRejection', error); });
-app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('enable-logging');
 app.commandLine.appendSwitch('log-file', path.join(LOG_DIR, 'chrome.log'));
 try {

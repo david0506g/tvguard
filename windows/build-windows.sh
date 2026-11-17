@@ -42,13 +42,22 @@ if [[ ! -f "$WORK/electron/electron.exe" ]]; then
   echo "electron.exe missing" >&2
   exit 1
 fi
-mv "$WORK/electron" "$OUT"
-mv "$OUT/electron.exe" "$OUT/TVGuardInstaller.exe"
+if [[ ! -f "$HERE/launcher/TVGuardInstaller.exe" ]]; then
+  echo "launcher/TVGuardInstaller.exe missing" >&2
+  exit 1
+fi
+mkdir -p "$OUT/runtime" "$OUT/docs"
+cp -R "$WORK/electron/." "$OUT/runtime/"
+mv "$OUT/runtime/electron.exe" "$OUT/runtime/TVGuardRuntime.exe"
+cp "$HERE/launcher/TVGuardInstaller.exe" "$OUT/TVGuardInstaller.exe"
+cp "$HERE/README.md" "$OUT/docs/README.txt"
+cp "$HERE/app/TVGuardInstaller-debug.bat" "$OUT/docs/TVGuardInstaller-debug.bat"
 chmod +x "$OUT/TVGuardInstaller.exe" || true
-cp "$HERE/README.md" "$OUT/README.txt"
+cp "$HERE/README.md" "$OUT/docs/README.txt"
 rm -f "$ZIP"
 (cd "$HERE" && zip -q -9 -r "$ZIP" "$(basename "$OUT")")
 
 echo "Packaged: $OUT"
+echo "Launcher: $OUT/TVGuardInstaller.exe"
+echo "Runtime:  $OUT/runtime/TVGuardRuntime.exe"
 echo "Zip:      $ZIP"
-echo "Output:  $OUT/TVGuardInstaller.exe"

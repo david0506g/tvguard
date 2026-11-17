@@ -1,11 +1,11 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0..\runtime"
 set ELECTRON_ENABLE_LOGGING=1
 echo Logs: %APPDATA%\TVGuardInstaller\installer.log
 echo Chrome: %APPDATA%\TVGuardInstaller\chrome.log
 echo.
-echo Starting with GPU disabled and sandbox disabled for diagnosis...
-"TVGuardInstaller.exe" --enable-logging --disable-gpu --no-sandbox
+echo Starting TVGuard runtime with no-sandbox (required on this Windows setup)...
+"TVGuardRuntime.exe" --no-sandbox --enable-logging
 echo.
 echo Exit code: %ERRORLEVEL%
 echo.

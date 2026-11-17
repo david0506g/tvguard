@@ -8,12 +8,22 @@ Windows x64 便携版，内置：
 
 用户无需安装 Node、Android SDK 或 ADB。
 
+## 目录
+
+```text
+TVGuardInstaller.exe      根目录唯一 exe，原生启动器
+runtime\                  Electron 运行时、ADB、APK
+docs\                     说明和调试脚本
+```
+
+启动器会自动带 `--no-sandbox`，并设置 Runtime 工作目录。
+
 ## 使用
 
 1. 解压 `TVGuard-Installer-Windows-x64.zip`；
 2. 电视和电脑连接同一局域网；
 3. 电视进入开发者模式，打开 ADB 调试；
-4. 双击 `TVGuardInstaller.exe`；
+4. 双击根目录的 `TVGuardInstaller.exe`；
 5. 输入电视 IP，默认端口 5555；
 6. 点「连接并安装」；
 7. 电视弹出调试授权时用遥控器允许；
@@ -26,6 +36,8 @@ Windows x64 便携版，内置：
 - 首次 `adb connect` 后，电视必须确认 RSA 调试授权；否则会停在“等待电视允许调试”。
 - 电视的 ADB 调试端口默认 5555；小米电视如果关闭了网络调试，需要先打开。
 - 程序只接受 IP/端口，不接受任意 ADB 命令。
+- 根目录只有 `TVGuardInstaller.exe`；Electron 运行时在 `runtime\`，说明和诊断脚本在 `docs\`。
+- 启动器会自动带 `--no-sandbox`，这是该 Windows 11 环境能启动 Electron 的必要参数。
 - 不需要管理员权限，但 Windows 防火墙需要允许 ADB 的本地连接。
 - Electron 34 需要 Windows 10 或更高版本。
 
@@ -42,6 +54,9 @@ cd windows
 
 ```text
 windows/TVGuard-Installer-Windows-x64/
+  TVGuardInstaller.exe
+  runtime/
+  docs/
 windows/TVGuard-Installer-Windows-x64.zip
 ```
 
@@ -61,4 +76,4 @@ windows/TVGuard-Installer-Windows-x64.zip
    - `%APPDATA%\TVGuardInstaller\chrome.log`
 5. 如果 debug 窗口也一闪而过，检查 Windows 事件查看器 → Windows 日志 → 应用程序，找 `TVGuardInstaller.exe` 的错误模块。
 
-调试启动器会额外加 `--disable-gpu --no-sandbox --enable-logging`，只用于定位，不是正式运行参数。
+调试启动器会额外加 `--no-sandbox --enable-logging`，只用于定位；正式启动器同样会带 `--no-sandbox`。
