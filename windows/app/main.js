@@ -1,10 +1,37 @@
-const { app, BrowserWindow, ipcMain, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeImage, dialog } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
 let mainWindow = null;
 let running = false;
+
+const LOG_DIR = path.join(process.env.APPDATA || process.env.LOCALAPPDATA || process.cwd(),
+  'TVGuardInstaller');
+const LOG_FILE = path.join(LOG_DIR, 'installer.log');
+try { fs.mkdirSync(LOG_DIR, { recursive: true }); } catch (_) {}
+function fileLog(message) {
+  try {
+    fs.appendFileSync(LOG_FILE,
+      `[${new Date().toISOString()}] ${String(message || '')}\n`, 'utf8');
+  } catch (_) {}
+}
+function fatal(label, error) {
+  const detail = error && error.stack ? error.stack : String(error || '');
+  fileLog(`${label}: ${detail}`);
+  try { dialog.showErrorBox('TVGuard 安装助手启动失败', `${label}\n\n${detail}\n\n日志：${LOG_FILE}`); } catch (_) {}
+}
+process.on('uncaughtException', (error) => { fatal('uncaughtException', error); });
+process.on('unhandledRejection', (error) => { fatal('unhandledRejection', error); });
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('enable-logging');
+app.commandLine.appendSwitch('log-file', path.join(LOG_DIR, 'chrome.log'));
+try {
+  fileLog(`startup electron=${process.versions.electron} packaged=${app.isPackaged} resources=${process.resourcesPath}`);
+  fileLog(`exec=${process.execPath}`);
+} catch (error) {
+  fileLog(`startup log error: ${error && error.stack ? error.stack : error}`);
+}
 
 function resourcesPath(...parts) {
   const base = app.isPackaged ? process.resourcesPath : __dirname;
@@ -20,8 +47,10 @@ function apkPath() {
 }
 
 function log(line) {
+  const text = String(line || '');
+  fileLog(text);
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('installer:log', String(line || ''));
+    mainWindow.webContents.send('installer:log', text);
   }
 }
 
@@ -164,6 +193,10 @@ async function install(ip, port) {
 }
 
 function createWindow() {
+  try {
+  fileLog(`createWindow dirname=${__dirname}`);
+  fileLog(`adb=${adbPath()} exists=${fs.existsSync(adbPath())}`);
+  fileLog(`apk=${apkPath()} exists=${fs.existsSync(apkPath())}`);
   const icon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png'));
   mainWindow = new BrowserWindow({
     width: 980,
@@ -180,11 +213,25 @@ function createWindow() {
       sandbox: false
     }
   });
-  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+  mainWindow.webContents.on('did-fail-load', (_event, code, description, url) => {
+    fatal('did-fail-load', `${code} ${description} ${url}`);
+  });
+  mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => {
+    fatal('preload-error', `${preloadPath} ${error && error.stack ? error.stack : error}`);
+  });
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    fatal('render-process-gone', JSON.stringify(details));
+  });
+  mainWindow.loadFile(path.join(__dirname, 'index.html'))
+    .catch((error) => fatal('loadFile', error));
   mainWindow.on('closed', () => { mainWindow = null; });
+  } catch (error) {
+    fatal('createWindow', error);
+  }
 }
 
 app.whenReady().then(() => {
+  fileLog(`ready version=${app.getVersion()} resources=${process.resourcesPath}`);
   ipcMain.handle('installer:start', async (_event, payload) => {
     try {
       return await install(payload && payload.ip, payload && payload.port);

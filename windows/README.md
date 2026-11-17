@@ -50,3 +50,15 @@ windows/TVGuard-Installer-Windows-x64.zip
 - Android SDK Platform-Tools（ADB）：Apache License 2.0；
 - Electron：MIT License；
 - TVGuard APK：本仓库构建产物。
+
+## 闪退排查
+
+1. 确认是解压后从文件夹里运行 `TVGuardInstaller.exe`，不要只把 exe 单独复制出来；`resources` 目录必须在同一层。
+2. 右键 zip → 属性 → 勾选「解除锁定」后再解压；
+3. 运行同目录的 `TVGuardInstaller-debug.bat`；
+4. 把以下文件发回：
+   - `%APPDATA%\TVGuardInstaller\installer.log`
+   - `%APPDATA%\TVGuardInstaller\chrome.log`
+5. 如果 debug 窗口也一闪而过，检查 Windows 事件查看器 → Windows 日志 → 应用程序，找 `TVGuardInstaller.exe` 的错误模块。
+
+调试启动器会额外加 `--disable-gpu --no-sandbox --enable-logging`，只用于定位，不是正式运行参数。
