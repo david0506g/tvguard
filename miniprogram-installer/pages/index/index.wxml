@@ -1,0 +1,51 @@
+<view class="page">
+  <view class="hero">
+    <view class="logo">TV</view>
+    <view class="hero-copy">
+      <view class="title">TVGuard 局域网安装</view>
+      <view class="subtitle">实验版 · 小程序直连电视 ADB，不经电脑</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">1  准备电视</view>
+    <view class="hint">
+      <view>· 电视和手机连接同一个 Wi-Fi / 局域网。</view>
+      <view>· 电视：设置 → 关于 → 产品型号，连续点击 7 次。</view>
+      <view>· 开发者选项 → ADB 调试 / 网络调试，打开。</view>
+      <view>· 电视弹出“允许 USB 调试”时，用遥控器允许。</view>
+    </view>
+    <view class="row">
+      <view class="field ip">
+        <view class="label">电视 IP</view>
+        <input class="input" value="{{ip}}" placeholder="192.168.1.23" bindinput="onIpInput" />
+      </view>
+      <view class="field port">
+        <view class="label">端口</view>
+        <input class="input" type="number" value="{{port}}" bindinput="onPortInput" />
+      </view>
+    </view>
+    <button class="primary" loading="{{connecting}}" disabled="{{connecting || installing}}" bindtap="connect">
+      {{connected ? '重新连接电视' : '连接电视'}}
+    </button>
+    <view class="status {{statusClass}}">{{status}}</view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">2  选择 APK 并安装</view>
+    <view class="hint">APK 不会上传到服务器，只在本机读取后通过局域网发送给电视。</view>
+    <button class="secondary" loading="{{installing}}" disabled="{{!connected || installing}}" bindtap="chooseApk">
+      {{installing ? '正在安装…' : '选择 APK 并安装'}}
+    </button>
+    <view wx:if="{{progress > 0}}" class="progress-text">发送进度：{{progress}}%</view>
+  </view>
+
+  <view class="card">
+    <view class="section-title">运行日志</view>
+    <scroll-view class="log" scroll-y scroll-top="{{scrollTop}}">
+      <text>{{log}}</text>
+    </scroll-view>
+  </view>
+
+  <view class="footer">实验功能 · 仅用于自有电视调试</view>
+</view>

@@ -1,0 +1,4 @@
+{
+  "desc": "TVGuard 局域网 ADB 安装实验版",
+  "rules": [{"action": "disallow", "page": "*"}]
+}
