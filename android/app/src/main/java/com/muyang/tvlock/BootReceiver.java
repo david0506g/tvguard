@@ -22,6 +22,8 @@ public final class BootReceiver extends BroadcastReceiver {
         GuardRepair.ensureAccessibility(context);
         Store.writeGuardHeartbeat(context);
         if (!Store.isLockOnBoot(context)) {
+            Store.setLockAt(context, 0L);
+            WindowEndReceiver.cancel(context);
             return;
         }
         Store.markLocked(context, "开机启动");

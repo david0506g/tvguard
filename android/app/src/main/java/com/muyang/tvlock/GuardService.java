@@ -16,13 +16,13 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
-import java.util.Calendar;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.view.Display;
 import android.util.Log;
 
 import com.muyang.tvguard.revival.GuardRepair;
+import com.muyang.tvguard.remote.RemoteGrant;
 import com.muyang.tvguard.remote.RemoteGrantClient;
 import com.muyang.tvguard.remote.RemoteGrantManager;
 import com.muyang.tvguard.remote.RemotePauseManager;
@@ -62,24 +62,26 @@ public final class GuardService extends Service {
             if (!Store.isProvisioned(GuardService.this)) {
                 return;
             }
+            boolean changed = false;
             if (RemoteGrantManager.expireIfNeeded(GuardService.this)) {
-                if (!Store.isLocked(GuardService.this)) {
-                    Store.markLocked(GuardService.this, "家长临时授权到期");
-                    WatchdogReceiver.schedule(GuardService.this, 10 * 60_000L);
-                    updateNotification();
-                    scheduleLaunch(150);
-                }
-            }
-            if (RemotePauseManager.expireIfNeeded(GuardService.this)) {
+                changed = true;
                 updateNotification();
             }
-            if (RemotePauseManager.isActive(GuardService.this)
+            if (RemotePauseManager.expireIfNeeded(GuardService.this)) {
+                changed = true;
+                updateNotification();
+            }
+            if (changed) {
+                DeadlineManager.enforceDue(GuardService.this);
+            }
+            long now = System.currentTimeMillis();
+            if (Store.getPauseUntil(GuardService.this) > now
                     && Store.isLocked(GuardService.this)
                     && isScreenInteractive()) {
                 scheduleLaunch(250);
             }
             if (RemoteGrantManager.isActive(GuardService.this)
-                    && !RemotePauseManager.isActive(GuardService.this)
+                    && Store.getPauseUntil(GuardService.this) <= now
                     && Store.isLocked(GuardService.this)
                     && isScreenInteractive()) {
                 // The lock screen observes the active grant and dismisses itself.
@@ -89,28 +91,13 @@ public final class GuardService extends Service {
         }
     };
 
-    private final Runnable windowWatchRunnable = new Runnable() {
+    private final Runnable deadlineWatchRunnable = new Runnable() {
         @Override
         public void run() {
             if (!Store.isProvisioned(GuardService.this)) {
                 return;
             }
-            if (Store.isRelockAfterWindow(GuardService.this)
-                    && Store.isUnlockedByWindow(GuardService.this)
-                    && !Store.isLocked(GuardService.this)
-                    && isScreenInteractive()
-                    && !App.isInternalScreenVisible()) {
-                PolicyManager.EffectivePolicy policy = PolicyManager.load(GuardService.this);
-                if (!policy.isAllowedNow(Calendar.getInstance())) {
-                    Store.markLocked(GuardService.this, "允许时段结束");
-                    Store.setUnlockedByWindow(GuardService.this, false);
-                    WindowEndReceiver.cancel(GuardService.this);
-                    WatchdogReceiver.schedule(GuardService.this, 10 * 60_000L);
-                    updateNotification();
-                    scheduleLaunch(150);
-                    Log.i(TAG, "Allowed window ended; re-arming lock");
-                }
-            }
+            DeadlineManager.enforceDue(GuardService.this);
             handler.postDelayed(this, 5_000L);
         }
     };
@@ -205,19 +192,17 @@ public final class GuardService extends Service {
             }
         }
         handler.post(periodicRunnable);
-        handler.post(windowWatchRunnable);
+        handler.post(deadlineWatchRunnable);
         handler.post(grantWatchRunnable);
         if (Store.isRemoteBound(this)) {
             RemoteGrantClient.start(this);
-        }
-        if (Store.isUnlockedByWindow(this)) {
-            WindowEndReceiver.scheduleNext(this);
         }
         if (!Store.isProvisioned(this)) {
             stopSelf();
             return;
         }
-        if (RemotePauseManager.isActive(this) && !Store.isLocked(this)) {
+        DeadlineManager.reconcile(this);
+        if (Store.getPauseUntil(this) > System.currentTimeMillis() && !Store.isLocked(this)) {
             Store.markLocked(this, "家长临时停用");
             WatchdogReceiver.schedule(this, 10 * 60_000L);
         }
@@ -237,6 +222,7 @@ public final class GuardService extends Service {
         }
         if (Store.isProvisioned(this)) {
             Store.writeGuardHeartbeat(this);
+            DeadlineManager.reconcile(this);
             if (Store.isRemoteBound(this)) {
                 RemoteGrantClient.start(this);
             }
@@ -276,22 +262,23 @@ public final class GuardService extends Service {
     private void handleUnlocked() {
         handler.removeCallbacks(launchRunnable);
         updateNotification();
-        boolean windowWatch = Store.isRelockAfterWindow(this)
-                && !Store.getLocalWindows(this).isEmpty();
-        if (Store.isUnlockedByWindow(this)) {
-            WindowEndReceiver.scheduleNext(this);
+        long now = System.currentTimeMillis();
+        long lockAt = Store.getLockAt(this);
+        if (lockAt > now) {
+            WindowEndReceiver.scheduleAt(this, lockAt);
         } else {
             WindowEndReceiver.cancel(this);
         }
         boolean remoteWatch = Store.isRemoteBound(this)
                 || RemoteGrantManager.isActive(this)
-                || RemotePauseManager.isActive(this);
-        if ((Store.isRelockOnScreenOff(this) || windowWatch || remoteWatch)
+                || Store.getPauseUntil(this) > now;
+        boolean deadlineWatch = lockAt > now;
+        if ((Store.isRelockOnScreenOff(this) || deadlineWatch || remoteWatch)
                 && Store.isProvisioned(this)) {
             // Stay foreground so a Xiaomi fast-standby/off->on transition can re-arm the lock,
-            // and so an allowed window can be closed while the TV stays on.
+            // and so a lock deadline can be enforced while the TV stays on.
             WatchdogReceiver.schedule(this, 15 * 60_000L);
-            Log.i(TAG, "Unlocked; staying alive for wake/window/remote relock");
+            Log.i(TAG, "Unlocked; staying alive for wake/deadline/remote relock");
         } else {
             WatchdogReceiver.cancel(this);
             stopForeground(true);
@@ -405,8 +392,20 @@ public final class GuardService extends Service {
                     return;
                 }
                 Log.i(TAG, "Temporary grant updated");
+                long now = System.currentTimeMillis();
+                boolean paused = Store.getPauseUntil(context) > now;
+                RemoteGrant grant = RemoteGrantManager.current(context);
+                if (grant != null && grant.endAt > now && !paused) {
+                    long current = Store.getLockAt(context);
+                    long next = Store.isLocked(context)
+                            ? grant.endAt : Math.max(current, grant.endAt);
+                    Store.setLockAt(context, next);
+                    WindowEndReceiver.scheduleAt(context, next);
+                }
                 updateNotification();
-                if (RemoteGrantManager.isActive(context) && Store.isLocked(context)) {
+                if (RemoteGrantManager.isActive(context)
+                        && !paused
+                        && Store.isLocked(context)) {
                     scheduleLaunch(150);
                 }
             }
@@ -432,11 +431,18 @@ public final class GuardService extends Service {
                     return;
                 }
                 updateNotification();
-                if (RemotePauseManager.isActive(context)) {
+                long now = System.currentTimeMillis();
+                long pauseEnd = RemotePauseManager.endAt(context);
+                if (pauseEnd > now) {
+                    Store.setPauseUntil(context, pauseEnd);
+                    Store.setLockAt(context, 0L);
+                    WindowEndReceiver.cancel(context);
                     Store.markLocked(context, "家长临时停用");
                     WatchdogReceiver.schedule(context, 10 * 60_000L);
                     scheduleLaunch(150);
                     Log.i(TAG, "Temporary pause active; lock requested");
+                } else {
+                    Store.setPauseUntil(context, 0L);
                 }
             }
         };

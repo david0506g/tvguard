@@ -69,15 +69,36 @@ public final class RemoteScheduleManager {
             Store.setLocalWindows(app, new ArrayList<>(windows));
             Store.setRemoteScheduleManaged(app, true);
             Log.i(TAG, "Remote schedule applied: " + windows.size() + " window(s)");
-            boolean byWindow = Store.isUnlockedByWindow(app) && !Store.isLocked(app);
-            if (byWindow) {
-                PolicyManager.EffectivePolicy policy = PolicyManager.load(app);
-                if (policy.isAllowedNow(Calendar.getInstance())) {
-                    WindowEndReceiver.scheduleNext(app);
+            if (!Store.isLocked(app)) {
+                long now = System.currentTimeMillis();
+                RemoteGrant grant = RemoteGrantManager.current(app);
+                long next = PolicyManager.nextWindowEnd(Calendar.getInstance(), windows);
+                if (grant != null && grant.endAt > now) {
+                    Store.setLockAt(app, grant.endAt);
+                    WindowEndReceiver.scheduleAt(app, grant.endAt);
                 } else {
-                    WindowEndReceiver.cancel(app);
-                    Store.markLocked(app, "允许时段已更新");
-                    GuardService.start(app, GuardService.ACTION_ENFORCE);
+                    boolean autoSession = "允许时段".equals(Store.getLastUnlockMethod(app));
+                    boolean allowedNow = PolicyManager.load(app)
+                            .isAllowedNow(Calendar.getInstance());
+                    if (autoSession && !allowedNow) {
+                        // A window-triggered session lost its window: lock immediately.
+                        Store.markLocked(app, "允许时段已更新");
+                        WindowEndReceiver.cancel(app);
+                        GuardService.start(app, GuardService.ACTION_ENFORCE);
+                    } else if (next > now) {
+                        if (Store.isRelockAfterWindow(app)) {
+                            Store.setLockAt(app, next);
+                            WindowEndReceiver.scheduleAt(app, next);
+                        } else {
+                            Store.setLockAt(app, 0L);
+                            WindowEndReceiver.cancel(app);
+                        }
+                    } else {
+                        // The parent removed every future allowed window while the TV was unlocked.
+                        Store.markLocked(app, "允许时段已删除");
+                        WindowEndReceiver.cancel(app);
+                        GuardService.start(app, GuardService.ACTION_ENFORCE);
+                    }
                 }
             }
             app.sendBroadcast(new Intent(ACTION_SCHEDULE_UPDATED)

@@ -35,6 +35,24 @@ public final class PolicyManager {
         return policy;
     }
 
+    /** Earliest end of any allowed window occurrence after {@code now}; 0 when none. */
+    public static long nextWindowEnd(Context context, Calendar now) {
+        return nextWindowEnd(now, Store.getLocalWindows(context));
+    }
+
+    public static long nextWindowEnd(Calendar now, List<TimeWindow> windows) {
+        if (windows == null || windows.isEmpty()) {
+            return 0L;
+        }
+        List<WindowMath.Spec> specs = new ArrayList<>();
+        for (TimeWindow window : windows) {
+            if (window != null) {
+                specs.add(new WindowMath.Spec(window.daysMask, window.startMinute, window.endMinute));
+            }
+        }
+        return WindowMath.nextEnd(now, specs);
+    }
+
     public static List<String> sanitizeStrategyOrder(List<String> raw, Set<String> known) {
         List<String> out = new ArrayList<>();
         if (raw == null) {

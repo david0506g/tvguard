@@ -406,9 +406,19 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         parent.addView(card);
         card.addView(Ui.sectionTitle(this, "运行状态"));
 
-        String lockText = Store.isLocked(this)
-                ? "已锁定。密码遮罩正在接管遥控器。"
-                : "已解除。下次开机 / 唤醒 / 允许时段结束会重新锁定。";
+        String lockText;
+        if (Store.isLocked(this)) {
+            lockText = "已锁定。密码遮罩正在接管遥控器。";
+        } else {
+            long lockAt = Store.getLockAt(this);
+            if (lockAt > System.currentTimeMillis()) {
+                lockText = "已解除。本次放行到 " + formatDeadline(lockAt) + " 自动上锁。";
+            } else if (lockAt > 0L) {
+                lockText = "已解除。截止时间已到，等待重新检查。";
+            } else {
+                lockText = "已解除。无自动上锁截止（息屏/开机会重新锁定）。";
+            }
+        }
         String pinSource = "本地密码（" + policy.pinLength() + " 位）";
         String text = "锁定状态：" + lockText
                 + "\n网络：" + NetworkMonitor.statusLabel(this)
@@ -566,6 +576,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                     if (index >= 0 && index < updated.size()) {
                         updated.remove(index);
                         Store.setLocalWindows(this, updated);
+                        DeadlineManager.onLocalScheduleChanged(this);
                         syncScheduleToCloud();
                         Toast.makeText(this, "允许时段已删除", Toast.LENGTH_SHORT).show();
                         showSettingsUi();
@@ -586,18 +597,33 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         relock.setOnClickListener(v -> {
             boolean next = !Store.isRelockAfterWindow(this);
             Store.setRelockAfterWindow(this, next);
-            if (next && !Store.isLocked(this)) {
-                GuardService.start(this, GuardService.ACTION_IDLE);
+            if (!Store.isLocked(this)) {
+                long at = 0L;
+                if (next) {
+                    at = DeadlineManager.computeLockAt(this, Store.getLastUnlockMethod(this));
+                } else {
+                    com.muyang.tvguard.remote.RemoteGrant grant =
+                            com.muyang.tvguard.remote.RemoteGrantManager.current(this);
+                    if (grant != null && grant.endAt > System.currentTimeMillis()) {
+                        at = grant.endAt;
+                    }
+                }
+                Store.setLockAt(this, at);
+                if (at > 0L) {
+                    WindowEndReceiver.scheduleAt(this, at);
+                } else {
+                    WindowEndReceiver.cancel(this);
+                }
             }
             Toast.makeText(this, next
-                    ? "已开启：允许时段结束会自动拉起锁屏"
-                    : "已关闭允许时段结束上锁", Toast.LENGTH_SHORT).show();
+                    ? "已开启：下一次允许时段结束会自动上锁"
+                    : "已关闭：手动解锁不再受允许时段结束限制", Toast.LENGTH_SHORT).show();
             showSettingsUi();
         });
         card.addView(Ui.buttonRow(this, relock));
         card.addView(Ui.hint(this,
-                "只对“由允许时段自动进入”的会话生效：到点后自动重新上锁。"
-                        + "用数字密码或人脸手动解锁的会话，不会在时段结束时被强制打断。"));
+                "开启后，自动或手动解锁都会在下一个允许时段结束时重新上锁；"
+                        + "远程授权另有到期时间。关闭后，手动解锁不受时段结束限制。"));
     }
 
     private void showScheduleDialog(int index, TimeWindow existing) {
@@ -704,6 +730,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                     updated.add(window);
                 }
                 Store.setLocalWindows(this, updated);
+                DeadlineManager.onLocalScheduleChanged(this);
                 syncScheduleToCloud();
                 dialog.dismiss();
                 showSettingsUi();
@@ -1212,10 +1239,37 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
 
     private void armAndPreview() {
         hideKeyboard();
+        Store.setLockAt(this, 0L);
+        WindowEndReceiver.cancel(this);
         Store.markLocked(this, "设置中手动锁定");
         WatchdogReceiver.schedule(this, 10 * 60_000L);
         GuardService.start(this, GuardService.ACTION_ARM);
         finish();
+    }
+
+    private String formatDeadline(long at) {
+        java.util.Calendar target = java.util.Calendar.getInstance();
+        target.setTimeInMillis(at);
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        java.util.Calendar tomorrow = (java.util.Calendar) now.clone();
+        tomorrow.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        String clock = String.format(java.util.Locale.US, "%02d:%02d",
+                target.get(java.util.Calendar.HOUR_OF_DAY),
+                target.get(java.util.Calendar.MINUTE));
+        if (sameDay(target, now)) {
+            return "今天 " + clock;
+        }
+        if (sameDay(target, tomorrow)) {
+            return "明天 " + clock;
+        }
+        return String.format(java.util.Locale.US, "%02d-%02d %s",
+                target.get(java.util.Calendar.MONTH) + 1,
+                target.get(java.util.Calendar.DAY_OF_MONTH), clock);
+    }
+
+    private static boolean sameDay(java.util.Calendar a, java.util.Calendar b) {
+        return a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR)
+                && a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR);
     }
 
     private void hideKeyboard() {

@@ -2,6 +2,9 @@
 
 > 目标：去掉“自动解锁/手动解锁”两套会话分支，改成**每次解锁只有一个截止时间 `lockAt`**。
 > 保留“默认锁定 + 允许时段”的产品模型，不改小程序/云端协议。
+>
+> **实施状态（2026-12-01）**：核心代码已实现，`android/run-tests.sh` 通过，APK 编译/签名通过；
+> 尚未在真实电视上验证。开发包仍是 `2.1.3 (17)`，真机确认后再 bump `2.1.4` 并重打 Windows/macOS/下载库。
 
 ## 1. 问题回顾
 
@@ -293,14 +296,36 @@ markLocked("允许时段结束")
 11. 多窗口重叠/跨午夜；
 12. `relock_after_window=false/true`。
 
-## 10. 需要确认的边界
+## 10. 边界决策（已确认）
 
-以下按推荐值先写进方案，你可以改：
-
-1. **时段外手动解锁、没有未来允许时段**：保持解锁直到息屏/开机（`lock_at=0`）；是否加一个最长放行时间（例如 12 小时）？
-2. **远程删除所有允许时段时，电视正解锁**：推荐立即锁（fail-safe），除非有远程授权。
-3. **授权到期时仍在允许时段**：推荐延长到时段结束，不闪一下锁屏。
-4. **停用与授权同时存在**：保持停用优先；停用到期后，若授权仍有效则自动解锁。
-5. **`relock_after_window` 开关是否保留**：建议保留，但只控制“窗口会话”的截止；远程授权始终有截止。
+1. **时段外手动解锁、没有未来允许时段**：保持解锁直到息屏/开机（`lock_at=0`），不设最长放行时间。
+2. **远程删除所有允许时段时，电视正解锁**：立即锁（有远程授权时保留到授权到期）。
+3. **授权到期时仍在允许时段**：延长到时段结束，不闪一下锁屏。
+4. **停用与授权同时存在**：停用优先；停用到期后，若授权仍有效则自动解锁。
+5. **`relock_after_window` 开关保留**：只控制窗口会话的截止；远程授权始终有截止。
 
 确认这些默认值后，按 §7 的顺序改代码；先做 `Store` + `PolicyManager.nextAllowedEnd`，再做 `DeadlineManager`，最后接远程和 UI。
+
+
+## 11. 实施记录
+
+已实现：
+
+- `Store`：`lock_at`、`pause_until`，删除 `unlocked_by_window`；上锁清 `lock_at`。
+- `WindowMath`：纯 Java 的“下一个窗口结束点”计算。
+- `DeadlinePolicy`：纯 Java 的到点决策（等待/取消/授权延长/窗口延长/锁定）。
+- `DeadlineManager`：解锁写截止时间、到点统一检查、进程重启补排。
+- `LockActivity`：`finishUnlock` 不再区分 `byWindow`，统一用 `DeadlineManager`。
+- `WindowEndReceiver`：改为只负责 `lock_at` 的 AlarmManager 备份。
+- `GuardService`：5 秒/60 秒检查改为 `DeadlineManager.enforceDue`；grant/pause 写统一字段。
+- `RemoteScheduleManager`、`RemotePauseManager`、`LockActivity`、`SettingsActivity`、`BootReceiver` 已接入。
+
+测试：
+
+```bash
+cd android
+./run-tests.sh     # WindowMathTest + DeadlinePolicyTest
+./build.sh         # 编译、签名
+```
+
+仍需真机验证：手动解锁后下一个时段结束、跨午夜、重叠窗口、远程删除时段、停用/授权、息屏/进程被杀。

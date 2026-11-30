@@ -58,6 +58,7 @@ public final class RemotePauseManager {
                 .commit();
         Log.i(TAG, "Pause accepted: " + pause.pauseId + ", remaining="
                 + pause.remainingMs(System.currentTimeMillis()) / 1000 + "s");
+        Store.setPauseUntil(app, pause.endAt);
         // Do not rely only on the service receiver: WSS may be running while the
         // guard was stopped. Mark locked and start the service explicitly.
         if (!Store.isLocked(app)) {
@@ -88,6 +89,7 @@ public final class RemotePauseManager {
         } catch (Exception e) {
             return false;
         }
+        Store.setPauseUntil(app, 0L);
         clear(app);
         Log.i(TAG, "Pause resumed by parent");
         notifyUpdate(app);
@@ -145,6 +147,7 @@ public final class RemotePauseManager {
             return false;
         }
         if (pause != null) {
+            Store.setPauseUntil(app, 0L);
             clear(app);
             notifyUpdate(app);
             return true;
@@ -153,7 +156,9 @@ public final class RemotePauseManager {
     }
 
     public static synchronized void clear(Context context) {
-        context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        Context app = context.getApplicationContext();
+        Store.setPauseUntil(app, 0L);
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().remove(K_PAYLOAD).remove(K_SIGNATURE).apply();
     }
 

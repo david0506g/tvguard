@@ -65,3 +65,12 @@ SHA-256：`4d579a40c5c39392ad99551b32f738bb285bf73ee6f44d290133c75eecd9ccda`
 - APK 重新构建：`android/dist/TVGuard-2.1.3.apk`，SHA-256 `9202392fb2a9a830c8f1244d13233e976f7bccfc026e76d07b277ec80fbbb18d`。与上一版 `4d579a40…` 逐条目（除 `META-INF`）CRC 一致，代码和资源没有变化；签名证书仍是 `6f1ec914…`。
 - Windows 安装包重新打包：exe 用 Zig 0.14.1 重编，代码段与旧版一致（仅 build id / PDB GUID 不同），包内 APK 更新为新构建。
 - 新增 macOS 安装助手（Universal，macOS 12+）：构建、Developer ID 签名、Apple 公证并 staple、`--self-test`（内置 adb 与 APK 校验）通过；尚未在真实 Mac + 电视上跑完整安装流程。
+
+## 六、2026-12-01 锁定逻辑重构（开发验证）
+
+- 统一为 `lock_at` / `pause_until` 模型：手动解锁也会在下一个允许时段结束上锁；远程停用只允许手动覆盖。
+- 纯 Java 测试（不依赖 Android）：`cd android && ./run-tests.sh`
+  - `WindowMathTest`：当前/未来/重叠/跨午夜/星期掩码/空时段；
+  - `DeadlinePolicyTest`：等待、取消、停用优先、授权延长、窗口延长、无窗口锁定。
+- APK 编译、zipalign、apksigner 签名通过。
+- 尚未在真实电视上验证；当前开发包仍为 `2.1.3 (17)`，确认后 bump `2.1.4` 并重打 Windows/macOS/下载库。

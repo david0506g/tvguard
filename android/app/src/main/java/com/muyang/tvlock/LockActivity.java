@@ -78,7 +78,7 @@ public final class LockActivity extends Activity implements LockView.Host {
             }
             lockView.setOnline(NetworkMonitor.isNetworkAvailable(LockActivity.this));
             lockView.tick();
-            boolean paused = RemotePauseManager.isActive(LockActivity.this);
+            boolean paused = Store.getPauseUntil(LockActivity.this) > System.currentTimeMillis();
             if (!paused && !lockView.hasPinInput()
                     && RemoteGrantManager.isActive(LockActivity.this)) {
                 finishUnlock("家长临时授权", true);
@@ -480,13 +480,7 @@ public final class LockActivity extends Activity implements LockView.Host {
         unlocking = true;
         handler.removeCallbacksAndMessages(null);
         Store.markUnlocked(this, method);
-        boolean byWindow = "允许时段".equals(method) || "允许时段自动解锁".equals(method);
-        Store.setUnlockedByWindow(this, byWindow);
-        if (byWindow) {
-            WindowEndReceiver.scheduleNext(this);
-        } else {
-            WindowEndReceiver.cancel(this);
-        }
+        DeadlineManager.applyUnlock(this, method);
         WatchdogReceiver.cancel(this);
         if (!automatic && lockView != null) {
             lockView.showSuccess(method);

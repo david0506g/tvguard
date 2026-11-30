@@ -40,8 +40,9 @@ public final class Store {
     static final String K_LOCK_ON_BOOT = "lock_on_boot";
     static final String K_RELOCK_SCREEN_OFF = "relock_screen_off";
     static final String K_RELOCK_AFTER_WINDOW = "relock_after_window";
-    static final String K_UNLOCKED_BY_WINDOW = "unlocked_by_window";
     static final String K_LOCKED = "locked";
+    static final String K_LOCK_AT = "lock_at";
+    static final String K_PAUSE_UNTIL = "pause_until";
     static final String K_LAST_LOCK = "last_lock_at";
     static final String K_LAST_UNLOCK = "last_unlock_at";
     static final String K_LAST_METHOD = "last_unlock_method";
@@ -203,12 +204,22 @@ public final class Store {
         sp(context).edit().putBoolean(K_RELOCK_AFTER_WINDOW, value).apply();
     }
 
-    public static boolean isUnlockedByWindow(Context context) {
-        return sp(context).getBoolean(K_UNLOCKED_BY_WINDOW, false);
+    /** Absolute time at which the current unlocked session must lock; 0 = no deadline. */
+    public static long getLockAt(Context context) {
+        return sp(context).getLong(K_LOCK_AT, 0L);
     }
 
-    public static void setUnlockedByWindow(Context context, boolean value) {
-        sp(context).edit().putBoolean(K_UNLOCKED_BY_WINDOW, value).commit();
+    public static void setLockAt(Context context, long at) {
+        sp(context).edit().putLong(K_LOCK_AT, Math.max(0L, at)).commit();
+    }
+
+    /** Remote pause: automatic unlock is blocked until this time; 0 = not paused. */
+    public static long getPauseUntil(Context context) {
+        return sp(context).getLong(K_PAUSE_UNTIL, 0L);
+    }
+
+    public static void setPauseUntil(Context context, long at) {
+        sp(context).edit().putLong(K_PAUSE_UNTIL, Math.max(0L, at)).commit();
     }
 
     // ------------------------------------------------------------------- state
@@ -224,7 +235,7 @@ public final class Store {
                 .putBoolean(K_LOCKED, true)
                 .putLong(K_LAST_LOCK, System.currentTimeMillis())
                 .putString(K_LOCK_REASON, reason == null ? "" : reason)
-                .putBoolean(K_UNLOCKED_BY_WINDOW, false)
+                .putLong(K_LOCK_AT, 0L)
                 .commit();
     }
 
@@ -401,6 +412,7 @@ public final class Store {
                 .remove("remote_link_url")
                 .remove("remote_link_token_enc")
                 .remove("remote_link_secret_enc")
+                .remove("unlocked_by_window")
                 .apply();
     }
 
@@ -474,6 +486,7 @@ public final class Store {
                 .remove(K_REMOTE_BIND_CODE)
                 .remove(K_REMOTE_BIND_EXPIRES)
                 .remove(K_REMOTE_WS_URL)
+                .remove(K_PAUSE_UNTIL)
                 .apply();
         SecureStore.put(context, K_REMOTE_TOKEN, "");
         SecureStore.put(context, K_REMOTE_SECRET, "");
