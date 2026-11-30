@@ -59,3 +59,9 @@ SHA-256：`4d579a40c5c39392ad99551b32f738bb285bf73ee6f44d290133c75eecd9ccda`
 - 证书 SHA-256：`6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`
 
 升级必须继续使用同一签名。
+
+## 五、2026-11-30 重构建与 macOS 安装助手
+
+- APK 重新构建：`android/dist/TVGuard-2.1.3.apk`，SHA-256 `9202392fb2a9a830c8f1244d13233e976f7bccfc026e76d07b277ec80fbbb18d`。与上一版 `4d579a40…` 逐条目（除 `META-INF`）CRC 一致，代码和资源没有变化；签名证书仍是 `6f1ec914…`。
+- Windows 安装包重新打包：exe 用 Zig 0.14.1 重编，代码段与旧版一致（仅 build id / PDB GUID 不同），包内 APK 更新为新构建。
+- 新增 macOS 安装助手（Universal，macOS 12+）：构建、ad-hoc 签名、`--self-test`（内置 adb 与 APK 校验）通过；尚未在真实 Mac + 电视上跑完整安装流程。

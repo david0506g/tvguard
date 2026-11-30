@@ -2,7 +2,7 @@
 
 > 目的：先把“现在是怎么实现的”讲清楚，方便后续改功能、排查问题和做推广。
 >
-> 当前主线：**Windows 安装器完成首次安装/ADB 授权 + 电视端本地锁 + 微信小程序远程管理 + 微信云托管/MySQL**。  
+> 当前主线：**Windows / macOS 安装助手完成首次安装/ADB 授权 + 电视端本地锁 + 微信小程序远程管理 + 微信云托管/MySQL**。  
 > 不再包含：TV 应用市场、网页安装、小程序直接安装 APK。
 
 ---
@@ -32,12 +32,14 @@
 └──────────────────────┘         └──────────────────┘
 ```
 
+Windows 和 macOS 安装助手功能等价（内置 adb + APK，走同一套 ADB 流程），下面以 Windows 为例；macOS 版源码在 `macos/`。
+
 对应 Mermaid：
 
 ```mermaid
 flowchart LR
     Parent[家长] --> Mini[微信小程序]
-    Parent --> Win[Windows 安装器]
+    Parent --> Win[Windows / macOS 安装助手]
     Win -->|ADB 5555| TV[电视端护苗屏锁]
     TV <-->|HTTPS + WSS| Cloud[微信云托管 Node]
     Mini <-->|callContainer HTTPS| Cloud
@@ -48,7 +50,7 @@ flowchart LR
 
 | 组件 | 位置 | 职责 |
 | --- | --- | --- |
-| Windows 安装器 | `windows/native/main.c` | 内置 ADB/APK，连接电视、安装、授权、启动 |
+| Windows / macOS 安装助手 | `windows/native/main.c`、`macos/TVGuardInstaller/` | 内置 ADB/APK，连接电视、安装、授权、启动 |
 | TV App | `android/app/src/main/java/com/muyang/tvguard/` | 本地锁、允许时段、密码/人脸、守护、远程状态落地 |
 | 小程序 | `miniprogram/` | 登录、绑定电视、查看状态、远程允许/禁止、编辑允许时段 |
 | 云服务 | `cloud/server.js` | 设备注册/绑定、会话、签名下发、WSS、使用统计 |
@@ -58,16 +60,16 @@ flowchart LR
 
 ## 2. 首次安装链路
 
-这是目前唯一的首次安装路径，也是整个产品的最大门槛。
+这是目前唯一的首次安装路径，也是整个产品的最大门槛。Windows 和 macOS 安装助手走同一套流程，差异只在 exe/.app 的外壳。
 
 ```mermaid
 sequenceDiagram
     participant U as 家长
-    participant W as Windows 安装器
+    participant W as Windows / macOS 安装助手
     participant ADB as 电视 ADB :5555
     participant TV as 电视端 App
 
-    U->>W: 双击 TVGuardInstaller.exe
+    U->>W: 双击 TVGuardInstaller.exe / .app
     W->>ADB: adb connect 电视IP:5555
     ADB-->>U: 电视弹出“允许 USB 调试”
     U->>ADB: 遥控器允许
@@ -103,9 +105,9 @@ sequenceDiagram
 
 ### 关键点
 
-- 安装器只负责“装进去 + 给权限”，不参与日常锁屏。
+- 安装助手只负责“装进去 + 给权限”，不参与日常锁屏。
 - 没有 ADB 授权时，`WRITE_SECURE_SETTINGS`、部分 appops、待机白名单无法自动授予。
-- 这是为什么 TV 应用市场/纯网页方案不能完全替代 Windows 安装器。
+- 这是为什么 TV 应用市场/纯网页方案不能完全替代 Windows / macOS 安装助手。
 
 ---
 
@@ -475,7 +477,7 @@ GuardRepair           用 WRITE_SECURE_SETTINGS 恢复无障碍
 - **WRITE_SECURE_SETTINGS**：自动恢复无障碍；
 - **电池/待机白名单**：降低被系统冻结概率。
 
-这些权限中，部分只能 ADB 授予；这也是 Windows 安装器仍然重要的原因。
+这些权限中，部分只能 ADB 授予；这也是安装助手仍然重要的原因。
 
 ---
 
@@ -487,6 +489,7 @@ GuardRepair           用 WRITE_SECURE_SETTINGS 恢复无障碍
   ├── miniprogram/         小程序
   ├── cloud/               Node 云服务 + SQL
   ├── windows/             原生 Windows 安装器
+  ├── macos/               原生 macOS 安装器
   └── docs/                文档
 
 Git push
@@ -513,11 +516,19 @@ runtime/TVGuard-2.1.3.apk
 docs/README.txt
 ```
 
+macOS 安装助手：
+
+```text
+TVGuardInstaller.app
+Contents/Resources/runtime/adb/adb
+Contents/Resources/runtime/TVGuard-2.1.3.apk
+```
+
 ---
 
 ## 12. 当前边界
 
-1. **首次安装必须 Windows + ADB**：没有 TV 应用市场/网页安装。
+1. **首次安装需要 Windows / macOS 电脑 + ADB**：没有 TV 应用市场/网页安装。
 2. **小程序不能安装 APK**：只能做安装后的远程管理。
 3. **当前代码依赖 MySQL**：云服务启动时会 `initDb`，数据库不可用会退出。
 4. **远程是可选增强**：本地锁、允许时段、密码/人脸不依赖云服务。
@@ -544,12 +555,13 @@ docs/README.txt
 | 数据库 | `cloud/sql/schema.sql` |
 | 小程序 | `miniprogram/` |
 | Windows 安装器 | `windows/native/main.c` |
+| macOS 安装助手 | `macos/TVGuardInstaller/`、`macos/build-macos.sh` |
 
 ---
 
 ## 14. 一句话总结
 
-**Windows 安装器负责“装进去并拿到系统权限”，电视端负责“本地锁得住”，小程序和云服务负责“家长远程管得到”。**
+**Windows / macOS 安装助手负责“装进去并拿到系统权限”，电视端负责“本地锁得住”，小程序和云服务负责“家长远程管得到”。**
 
 当前最关键的工程约束不是功能，而是：
 

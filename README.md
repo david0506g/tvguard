@@ -7,7 +7,7 @@
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
 - APK：`android/dist/TVGuard-2.1.3.apk`
-- SHA-256：`4d579a40c5c39392ad99551b32f738bb285bf73ee6f44d290133c75eecd9ccda`
+- SHA-256：`9202392fb2a9a830c8f1244d13233e976f7bccfc026e76d07b277ec80fbbb18d`
 - 签名：`android/release/tvguard-release.jks`，必须保持同一签名升级。
 
 ## 目录结构
@@ -16,6 +16,7 @@
 android/      Android 源码、构建工具、签名、APK 发布物
 miniprogram/  微信小程序
 windows/      Windows 原生安装器
+macos/        macOS 原生安装器
 cloud/        微信云托管 Node 服务、Docker、SQL
 docs/         架构、测试、推广文档
 ```
@@ -54,6 +55,11 @@ docs/         架构、测试、推广文档
 adb connect 电视IP:5555
 adb install -r android/dist/TVGuard-2.1.3.apk
 ```
+
+或使用图形安装助手（内置 adb + APK，输入电视 IP 即可）：
+
+- Windows：`windows/TVGuard-Installer-Windows-x64.zip`
+- macOS：`macos/TVGuard-Installer-macOS.zip`
 
 或使用 `install.sh`。HyperOS 真机需要：
 
@@ -176,13 +182,15 @@ android/dist/TVGuard-2.1.3.apk
 - 允许时段结束自动锁屏（Handler + AlarmManager）；
 - 真实云托管 `https://tv.example.com`：电视生成绑定码 → 云端绑定 → WSS → 1 分钟授权 → 自动解锁；
 - 授权到期：`last_lock_reason=家长临时授权到期`、`locked=true`；设置页在前台时按设计不强行覆盖；
-- 模拟云服务也完整跑通过一次。
+- 模拟云服务也完整跑通过一次；
+- macOS 安装助手：Universal 构建、ad-hoc 签名、内置 adb/APK 自检通过（`--self-test`）。
 
 **仍需真机验证**：
 
 - 真实小米电视 + 云托管域名/WSS；
 - HyperOS 信号源切换、待机强杀；
 - 真实 USB 摄像头和活体光照；
+- macOS 安装助手 + 真实电视的完整安装流程；
 - 微信广告位需要开通流量主并填写 `adUnitId`。
 
 详细测试见 [docs/TEST-REPORT.md](docs/TEST-REPORT.md)。
@@ -195,13 +203,26 @@ android/dist/TVGuard-2.1.3.apk
 - 云端域名必须自行保证 HTTPS/WSS、备案和可用性；
 - 远程授权是可选功能，不购买/不绑定不影响本地使用。
 
-## Windows 安装助手
+## 安装助手（Windows / macOS）
 
-原生 Win32 安装工具，内置 ADB 和 APK，不再使用 300MB Electron 运行时：
+两套原生安装助手，内置 adb 和 APK，输入电视 IP 即可连接、安装和授权；不需要安装 Android SDK 或命令行。
+
+### Windows
+
+原生 Win32 安装工具，不再使用 300MB Electron 运行时：
 
 - 源码：`windows/native/main.c`
 - 便携包：`windows/TVGuard-Installer-Windows-x64.zip`
 - 解压后根目录只有 `TVGuardInstaller.exe`，其余在 `runtime\`、`docs\`
 - 约 23MB；输入电视 IP 自动连接、安装和授权
 - 需要 Windows 10 x64 或更高；未签名，SmartScreen 可能提示
+
+### macOS
+
+- 源码：`macos/TVGuardInstaller/`
+- 便携包：`macos/TVGuard-Installer-macOS.zip`
+- Universal 二进制（Apple Silicon / Intel），支持 macOS 12 及以上
+- 内置 adb + APK，输入电视 IP 自动连接、安装和授权
+- 未公证，首次打开需在 Finder 里右键 App → 打开
+- 重新构建：`cd macos && ./build-macos.sh`
 

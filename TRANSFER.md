@@ -145,7 +145,9 @@ miniprogram/
 
 云托管环境 ID/服务名以新环境控制台为准。
 
-## Windows 安装器
+## 安装助手（Windows / macOS）
+
+### Windows
 
 源码和说明：
 
@@ -165,10 +167,33 @@ windows/TVGuard-Installer-Windows-x64.zip
 
 ```bash
 cd windows
-./build-native.sh /path/to/TVlock/android/dist/TVGuard-2.1.3.apk
+./build-native.sh ../android/dist/TVGuard-2.1.3.apk
 ```
 
 `build-native.sh` 会下载 Windows platform-tools 并生成 zip；需要 `curl`、`unzip`、`zip`。
+
+### macOS
+
+源码和说明：
+
+```text
+macos/TVGuardInstaller/
+macos/build-macos.sh
+macos/README.md
+```
+
+现成发布包：
+
+```text
+macos/TVGuard-Installer-macOS.zip
+```
+
+重新构建（需要 Xcode Command Line Tools）：
+
+```bash
+cd macos
+./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
+```
 
 ## DeepSeek Harness
 
