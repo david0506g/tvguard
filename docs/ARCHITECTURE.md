@@ -519,6 +519,7 @@ docs/README.txt
 macOS 安装助手：
 
 ```text
+TVGuard-Installer-macOS.dmg      Developer ID 签名、Apple 公证并 staple
 TVGuardInstaller.app
 Contents/Resources/runtime/adb/adb
 Contents/Resources/runtime/TVGuard-2.1.3.apk

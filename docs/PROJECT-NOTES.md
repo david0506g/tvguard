@@ -24,7 +24,7 @@
 | 11-17 | 放弃「小程序内直接 ADB 安装 APK」和「网页安装」两条路线，保留 Windows/macOS 桌面安装器 + 小程序远程管理。 |
 | 11-30 | 工作区统一为 `android/`、`miniprogram/`、`windows/`、`cloud/`、`docs/` 五部分；工具链放 `android/tools/`。 |
 | 11-30 | Gitee 仓库同步为新的 `android/` 结构（不再保留 `apk/` 旧布局）。 |
-| 11-30 | 新增 macOS 安装助手（SwiftUI，内置 adb + APK，Universal），与 Windows 版功能对齐。 |
+| 11-30 | 新增 macOS 安装助手（SwiftUI，内置 adb + APK，Universal），Developer ID 签名 + Apple 公证，与 Windows 版功能对齐。 |
 
 ### 工作规则
 
@@ -52,14 +52,14 @@
 - 云端：`https://tv.example.com` 在线（冷启动约 24 秒）；Gitee `master` 自动部署 `cloud/`。
 - 小程序：功能完整，但**尚未发布**；个人主体缺少「设备管理」类目，需要个体工商户/企业主体。
 - 安装路径：Windows / macOS 安装助手 → ADB 安装/授权 → 小程序扫码绑定。
-- 已验证：本地密码/人脸/时段/快速复活、真实云端绑定/WSS/授权/到期锁、暂停期间禁止自动解锁、用量上报、信号源上锁屏、Windows 安装包重打包、macOS 安装助手构建/签名/自检。
+- 已验证：本地密码/人脸/时段/快速复活、真实云端绑定/WSS/授权/到期锁、暂停期间禁止自动解锁、用量上报、信号源上锁屏、Windows 安装包重打包、macOS 安装助手构建/Developer ID 签名/公证/自检。
 - 仍需真机复测：真实小米电视 + 公网 WSS 全流程、HyperOS 待机强杀、真实 USB 摄像头光照、微信广告位开通。
 
 ## 5. 待办 / 下一步
 
 1. **下载落地页**：`tv.example.com` 根路径目前只返回健康 JSON，需要一页式下载/安装说明、SHA-256、FAQ。
 2. **安装器降低门槛**：Windows / macOS 安装助手局域网自动发现电视 IP（目前手输）。
-3. ✅ **macOS 安装助手**：已完成（`macos/`，Universal，内置 adb + APK，构建/签名/自检通过；待真实电视实测）。
+3. ✅ **macOS 安装助手**：已完成（`macos/`，Universal，内置 adb + APK，Developer ID 签名 + Apple 公证并 staple；待真实电视实测）。
 4. **品牌统一**：APK 内标签仍是「电视守护」，小程序已是「护苗屏锁」，逐步统一。
 5. **安装视频**：60 秒「电视开 ADB → 电脑安装 → 小程序绑定」。
 6. **小程序上线**：主体/类目、域名、广告位 `adUnitId`。
@@ -94,10 +94,10 @@ cd windows && ./build-native.sh
 
 ```bash
 cd macos
-./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
+NOTARY_PROFILE=your-notary-profile ./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
 ```
 
-输出 `macos/build/TVGuardInstaller.app` 和 `macos/TVGuard-Installer-macOS.zip`；脚本会做 universal 编译、ad-hoc 签名和 `--self-test`。
+输出 `TVGuard-Installer-macOS.dmg`、`TVGuard-Installer-macOS.zip` 和 `build/TVGuardInstaller.app`；脚本会做 universal 编译、Developer ID 签名、Apple 公证、staple 和 `--self-test`。
 
 ### 云端 / 小程序
 

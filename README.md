@@ -59,7 +59,7 @@ adb install -r android/dist/TVGuard-2.1.3.apk
 或使用图形安装助手（内置 adb + APK，输入电视 IP 即可）：
 
 - Windows：`windows/TVGuard-Installer-Windows-x64.zip`
-- macOS：`macos/TVGuard-Installer-macOS.zip`
+- macOS：`macos/TVGuard-Installer-macOS.dmg`（已公证）
 
 或使用 `install.sh`。HyperOS 真机需要：
 
@@ -183,7 +183,7 @@ android/dist/TVGuard-2.1.3.apk
 - 真实云托管 `https://tv.example.com`：电视生成绑定码 → 云端绑定 → WSS → 1 分钟授权 → 自动解锁；
 - 授权到期：`last_lock_reason=家长临时授权到期`、`locked=true`；设置页在前台时按设计不强行覆盖；
 - 模拟云服务也完整跑通过一次；
-- macOS 安装助手：Universal 构建、ad-hoc 签名、内置 adb/APK 自检通过（`--self-test`）。
+- macOS 安装助手：Universal 构建、Developer ID 签名、Apple 公证并 staple，内置 adb/APK 自检通过（`--self-test`）。
 
 **仍需真机验证**：
 
@@ -220,9 +220,10 @@ android/dist/TVGuard-2.1.3.apk
 ### macOS
 
 - 源码：`macos/TVGuardInstaller/`
+- 安装包：`macos/TVGuard-Installer-macOS.dmg`（Developer ID 签名、Apple 公证并 staple）
 - 便携包：`macos/TVGuard-Installer-macOS.zip`
 - Universal 二进制（Apple Silicon / Intel），支持 macOS 12 及以上
 - 内置 adb + APK，输入电视 IP 自动连接、安装和授权
-- 未公证，首次打开需在 Finder 里右键 App → 打开
 - 重新构建：`cd macos && ./build-macos.sh`
+- 公证构建：`NOTARY_PROFILE=your-notary-profile ./build-macos.sh`
 

@@ -185,14 +185,15 @@ macos/README.md
 现成发布包：
 
 ```text
+macos/TVGuard-Installer-macOS.dmg   Developer ID 签名 + Apple 公证并 staple
 macos/TVGuard-Installer-macOS.zip
 ```
 
-重新构建（需要 Xcode Command Line Tools）：
+重新构建（需要 Xcode Command Line Tools；公证需要 NOTARY_PROFILE）：
 
 ```bash
 cd macos
-./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
+NOTARY_PROFILE=your-notary-profile ./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
 ```
 
 ## DeepSeek Harness
