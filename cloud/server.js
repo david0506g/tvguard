@@ -31,6 +31,7 @@ if (!PUBLIC_WSS_URL) {
 }
 
 const pool = mysql.createPool(MYSQL_URL);
+const SERVICE_VERSION = '2.1.3-dev.3';
 
 const online = new Map(); // deviceId -> Set<WebSocket>
 
@@ -415,7 +416,7 @@ async function handle(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
   if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) {
-    return json(res, 200, { ok: true, service: 'tvguard-cloud', time: now() });
+    return json(res, 200, { ok: true, service: 'tvguard-cloud', version: SERVICE_VERSION, time: now() });
   }
 
   // TV: register, get bind code + device credentials.
