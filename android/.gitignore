@@ -1,8 +1,11 @@
 build/
 dist/
 release/
+tools/
 .android/
-.DS_Store
+local.properties
 *.jks
 *.keystore
 *.idsig
+*.iml
+.DS_Store

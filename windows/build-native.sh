@@ -2,7 +2,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-APK="${1:-$ROOT/dist/TVGuard-2.1.3.apk}"
+APK="${1:-$ROOT/android/dist/TVGuard-2.1.3.apk}"
 ADB_ZIP="$HERE/.cache/platform-tools-latest-windows.zip"
 WORK="$HERE/.native-build"
 OUT="$HERE/TVGuard-Installer-Windows-x64"
@@ -17,12 +17,11 @@ fi
 rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK" "$OUT/runtime/adb" "$OUT/docs"
 unzip -q "$ADB_ZIP" -d "$WORK"
-cp "$WORK/platform-tools/adb.exe" \
-   "$WORK/platform-tools/AdbWinApi.dll" \
-   "$WORK/platform-tools/AdbWinUsbApi.dll" \
-   "$WORK/platform-tools/libwinpthread-1.dll" \
-   "$WORK/platform-tools/NOTICE.txt" \
-   "$OUT/runtime/adb/"
+for f in adb.exe AdbWinApi.dll AdbWinUsbApi.dll libwinpthread-1.dll NOTICE.txt; do
+  if [[ -f "$WORK/platform-tools/$f" ]]; then
+    cp "$WORK/platform-tools/$f" "$OUT/runtime/adb/"
+  fi
+done
 cp "$APK" "$OUT/runtime/TVGuard-2.1.3.apk"
 cp "$HERE/native/TVGuardInstaller.exe" "$OUT/TVGuardInstaller.exe"
 cp "$HERE/README.md" "$OUT/docs/README.txt"

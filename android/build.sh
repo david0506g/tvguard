@@ -3,7 +3,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 # Default to a checkout that contains tools/ next to this project. In the Git
 # repository set TVGUARD_TOOLS to the local TVlock checkout that has tools/.
-TOOLS_BASE="${TVGUARD_TOOLS:-$ROOT}"
+# Some checkouts keep the toolchain one level up at the workspace root
+# (../tools), so fall back to that when android/tools is absent.
+if [[ -n "${TVGUARD_TOOLS:-}" ]]; then
+  TOOLS_BASE="$TVGUARD_TOOLS"
+elif [[ -d "$ROOT/tools" ]]; then
+  TOOLS_BASE="$ROOT"
+elif [[ -d "$ROOT/../tools" ]]; then
+  TOOLS_BASE="$(cd "$ROOT/.." && pwd)"
+else
+  TOOLS_BASE="$ROOT"
+fi
 JAVA_HOME="$TOOLS_BASE/tools/amazon-corretto-17.jdk/Contents/Home"
 SDK="$TOOLS_BASE/tools/sdk"
 BT="$SDK/build-tools/35.0.0"

@@ -1,0 +1,284 @@
+# TV Guard 远程授权服务（微信云托管）
+
+这是一套用于 TV Guard 的**微信小程序 + 微信云托管**远程授权实现，独立于电视本地 APK 的免费功能。
+
+- 家长在小程序里用绑定码绑定电视；
+- 小程序选择授权时长（30 分钟、1/2/4/8 小时或自定义分钟数），云托管生成签名临时授权；
+- 电视通过 `wss://` 接收，自动解锁，到期自动重新上锁；
+- 当前不收费，使用微信小程序官方广告位创收；APK 不做支付；
+- 最终 TV Guard 仍是一个 APK，远程模块和内建本地模式合并。
+
+## 目录
+
+```text
+cloud/                     Node.js 云托管服务
+├── Dockerfile
+├── server.js
+├── sql/schema.sql
+└── docker-compose.yml     本地 MySQL 调试
+
+miniprogram/               微信小程序
+├── app.js
+├── config.js
+└── pages/index/
+```
+
+## 一、云托管部署选择
+
+微信云托管控制台选择：
+
+**自定义部署 → Node.js / Dockerfile**，不要选官方模板作为最终服务。
+
+模板只适合验证 WebSocket/HTTP；我们的服务需要微信登录、绑定码、MySQL、WSS 和广告位配置，必须自定义部署。
+
+## 二、云托管配置
+
+建议：
+
+```text
+环境名称：tvguard-prod
+服务名称：your-cloud-service
+部署方式：自定义部署
+容器端口：80
+健康检查：/health
+公网访问：开启
+自定义域名：tv.example.com
+```
+
+### 环境变量
+
+```text
+MYSQL_URL=mysql://user:password@host:3306/tvguard?charset=utf8mb4
+WX_APPID=wx...
+WX_SECRET=...
+PUBLIC_WSS_URL=wss://tv.example.com/ws
+MOCK_WECHAT=0
+REQUIRE_ENTITLEMENT=0
+```
+
+- `MYSQL_URL` 必须使用腾讯云 MySQL 或云托管可访问的 MySQL；
+- `WX_SECRET` 只放云托管环境变量，绝不放进小程序；
+- `PUBLIC_WSS_URL` 必须是外部可访问的 WSS 地址；
+- 当前 `REQUIRE_ENTITLEMENT=0`；旧的权益字段保留，但本版本不收费、不启用；
+- 生产环境 `MOCK_WECHAT=0`。
+
+### 数据库
+
+服务启动会自动建表；也可以手动执行：
+
+```bash
+mysql -h ... -u ... -p tvguard < cloud/sql/schema.sql
+```
+
+表：
+
+- `devices`：设备、绑定码、设备令牌哈希、每设备签名密钥、openid、权益到期；
+- `sessions`：小程序登录会话；
+- `grants`：临时授权载荷和签名；
+- `device_usage`：今日亮屏/可观看/本次开机时长，全部是聚合时长；
+- `pauses`：临时停用载荷和签名；
+- `schedules`：小程序管理的允许时段和签名。
+
+### WebSocket 实例数
+
+MVP 固定 **1 个实例**，因为 `online` 连接表在进程内。多实例时必须加 Redis Pub/Sub 或粘性路由。
+
+### 自定义域名
+
+- 微信云托管默认域名可用于联调；
+- 正式小程序和电视 WSS 建议绑定自定义域名；
+- 国内域名通常需要 ICP 备案，并配置 HTTPS 证书。
+
+## 三、小程序
+
+1. 用微信开发者工具打开 `miniprogram`；
+2. 修改 `project.config.json` 的 `appid`；
+3. 修改 `config.js` 的 `apiBase` 为 `https://tv.example.com`；
+4. 在小程序后台把 `https://tv.example.com` 加入 request 合法域名；
+5. 真机调试时可在开发工具里关闭“不校验合法域名”。
+
+小程序流程：
+
+```text
+wx.login
+  ↓
+POST /api/auth/login {code}
+  ↓
+返回 API session token
+  ↓
+输入电视绑定码 → POST /api/bind
+  ↓
+GET /api/devices
+  ↓
+POST /api/devices/{deviceId}/grant {minutes:120}
+```
+
+## 四、接口
+
+### 电视注册/绑定
+
+`POST /api/device/register`
+
+```json
+{"deviceId":"tv-xxxxxxxxxxxxxxxx","name":"客厅电视","appVersion":"2.0.0"}
+```
+
+返回：
+
+```json
+{
+  "deviceId": "tv-...",
+  "token": "...",
+  "secret": "...",
+  "bindCode": "A7K9Q2",
+  "bindExpiresAt": 176...,
+  "wsUrl": "wss://tv.example.com/ws"
+}
+```
+
+电视保存 `token`、`secret`，显示 `bindCode`。
+
+### 电视查询状态
+
+`GET /api/device/status`
+
+请求头：
+
+```http
+Authorization: Bearer <deviceToken>
+X-Device-Id: tv-...
+```
+
+返回 `bound`、`grant`、`wsUrl`。
+
+### 小程序登录
+
+`POST /api/auth/login`
+
+```json
+{"code":"wx.login 返回的 code"}
+```
+
+生产环境由服务端调用微信 `jscode2session`；本地可用 `MOCK_WECHAT=1`。
+
+### 绑定
+
+`POST /api/bind`
+
+```json
+{"code":"A7K9Q2"}
+```
+
+请求头 `Authorization: Bearer <sessionToken>`。
+
+### 设备列表
+
+`GET /api/devices`，请求头同上。
+
+### 授权
+
+`POST /api/devices/{deviceId}/grant`
+
+```json
+{"minutes":120,"message":"家长已授权 2 小时"}
+```
+
+云端用该设备的 `device_secret` 对授权 JSON 做 HMAC-SHA256，通过 WSS 下发：
+
+```json
+{"type":"grant","payload":"base64...","signature":"hex..."}
+```
+
+电视验签、校验设备 ID、时间窗，然后解锁；到期重锁。
+
+## 四之一、小程序调用方式
+
+`miniprogram/app.js` 使用微信云托管原生调用：
+
+```js
+wx.cloud.init({ env: config.env, traceUser: true });
+wx.cloud.callContainer({
+  config: { env: config.env },
+  path: '/api/auth/login',
+  method: 'POST',
+  header: {
+    'X-WX-SERVICE': config.service,
+    'content-type': 'application/json'
+  },
+  data: { code: res.code }
+});
+```
+
+`config.js`：
+
+```js
+module.exports = {
+  env: 'your-cloud-env-id',
+  service: 'your-cloud-service'
+};
+```
+
+服务端 `/api/auth/login` 优先使用：
+
+```text
+X-WX-OPENID
+X-WX-UNIONID
+```
+
+只有没有这些请求头时才回退到 `jscode2session`。所以云托管没有公网出口时，小程序登录仍可工作。
+
+## 五、本地调试
+
+没有微信 AppID 时：
+
+```bash
+cd cloud
+npm install
+MYSQL_URL='mysql://...' \
+WX_APPID=x WX_SECRET=x \
+PUBLIC_WSS_URL='ws://127.0.0.1:8080/ws' \
+MOCK_WECHAT=1 \
+PORT=8080 node server.js
+```
+
+或使用 `docker compose up`（包含 MySQL）后：
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/device/register \
+  -H 'Content-Type: application/json' \
+  -d '{"deviceId":"tv-demo-12345678","name":"客厅电视"}'
+```
+
+用返回的 `bindCode` 走 `/api/auth/login`（MOCK）→ `/api/bind` → `/api/devices/{id}/grant`。
+
+## 六、安全与上线检查
+
+- `WX_SECRET`、MySQL 密码只放云托管环境变量；
+- 设备令牌和每设备签名密钥使用随机值，电视端应存 Android Keystore；
+- 绑定码 10 分钟有效，一次性；
+- 授权最长 720 分钟，设备端还有 24 小时上限；
+- 服务端按 openid 校验设备归属；
+- 生产必须 HTTPS/WSS；
+- 开通流量主后在小程序 `config.js` 填入 `adUnitId`；不启用收费；
+- 建议加 IP/设备限流、审计日志和数据库备份；
+- 本服务不是小米官方接口，不依赖米家账号。
+
+## 七、后续 APK 接入
+
+最终 APK 会读取 `remote_config.properties` 的云托管域名，启动绑定码流程，保存设备 token/secret，连接 `wss://`。不再要求用户手动输入设备 ID 或 Token；本地模式不联网。
+
+当前仓库的 `TVGuard-1.4.1-local.apk` 是本地回归包；合并远程模块后的统一 APK 将沿用同一包名和签名，只安装一次。
+
+## 广告位
+
+小程序底部使用微信官方 `<ad>` 组件，不自定义广告内容。
+
+1. 小程序后台满足条件后开通「流量主」；
+2. 创建 banner 广告位，得到 `adunit-...`；
+3. 填入 `miniprogram/config.js`：
+
+```js
+adUnitId: 'adunit-xxxxxxxx'
+```
+
+未填写时开发环境显示占位，不会请求广告。广告组件加载失败会自动隐藏。

@@ -49,10 +49,10 @@ flowchart LR
 | 组件 | 位置 | 职责 |
 | --- | --- | --- |
 | Windows 安装器 | `windows/native/main.c` | 内置 ADB/APK，连接电视、安装、授权、启动 |
-| TV App | `app/src/main/java/com/muyang/tvguard/` | 本地锁、允许时段、密码/人脸、守护、远程状态落地 |
-| 小程序 | `remote/miniprogram/` | 登录、绑定电视、查看状态、远程允许/禁止、编辑允许时段 |
-| 云服务 | `remote/cloud/server.js` | 设备注册/绑定、会话、签名下发、WSS、使用统计 |
-| MySQL | `remote/cloud/sql/schema.sql` | 设备、会话、授权、停用、时段、统计 |
+| TV App | `android/app/src/main/java/com/muyang/tvguard/` | 本地锁、允许时段、密码/人脸、守护、远程状态落地 |
+| 小程序 | `miniprogram/` | 登录、绑定电视、查看状态、远程允许/禁止、编辑允许时段 |
+| 云服务 | `cloud/server.js` | 设备注册/绑定、会话、签名下发、WSS、使用统计 |
+| MySQL | `cloud/sql/schema.sql` | 设备、会话、授权、停用、时段、统计 |
 
 ---
 
@@ -482,8 +482,8 @@ GuardRepair           用 WRITE_SECURE_SETTINGS 恢复无障碍
 ## 11. 部署结构
 
 ```text
-Gitee 仓库
-  ├── apk/                 TV App 源码
+项目工作区
+  ├── android/             TV App 源码、构建、签名、APK
   ├── miniprogram/         小程序
   ├── cloud/               Node 云服务 + SQL
   ├── windows/             原生 Windows 安装器
@@ -531,18 +531,18 @@ docs/README.txt
 
 | 功能 | 代码 |
 | --- | --- |
-| TV 入口/初始化 | `app/src/main/java/com/muyang/tvguard/MainActivity.java` |
+| TV 入口/初始化 | `android/app/src/main/java/com/muyang/tvguard/MainActivity.java` |
 | 本地策略/允许时段 | `PolicyManager.java`、`TimeWindow.java` |
 | 锁屏 UI | `LockActivity.java`、`LockView.java` |
 | 守护服务 | `GuardService.java` |
 | 时段结束闹钟 | `WindowEndReceiver.java` |
 | 远程绑定 | `RemoteBindingClient.java` |
-| 远程 WSS | `remote/RemoteGrantClient.java` |
-| 远程授权/停用/时段 | `remote/RemoteGrantManager.java`、`RemotePauseManager.java`、`RemoteScheduleManager.java` |
+| 远程 WSS | `android/app/src/main/java/com/muyang/tvguard/remote/RemoteGrantClient.java` |
+| 远程授权/停用/时段 | `android/app/src/main/java/com/muyang/tvguard/remote/RemoteGrantManager.java`、`RemotePauseManager.java`、`RemoteScheduleManager.java` |
 | 复活 | `revival/RevivalListener.java`、`revival/GuardRepair.java` |
-| 云服务 | `remote/cloud/server.js` |
-| 数据库 | `remote/cloud/sql/schema.sql` |
-| 小程序 | `remote/miniprogram/` |
+| 云服务 | `cloud/server.js` |
+| 数据库 | `cloud/sql/schema.sql` |
+| 小程序 | `miniprogram/` |
 | Windows 安装器 | `windows/native/main.c` |
 
 ---

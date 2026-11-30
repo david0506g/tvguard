@@ -6,6 +6,7 @@
 # 编辑器
 .vscode/
 .idea/
+*.iml
 *.swp
 
 # 依赖与构建产物
@@ -14,6 +15,7 @@ dist/
 build/
 out/
 *.log
+*.pdb
 
 # 环境变量与密钥
 .env
@@ -24,4 +26,5 @@ out/
 release/
 *.jks
 *.keystore
+*.idsig
 keystore-password*.txt

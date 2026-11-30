@@ -6,9 +6,19 @@
 - 版本：`2.1.3 (17)`
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`dist/TVGuard-2.1.3.apk`
-- SHA-256：`a0806818e3c6cfcef2ad14af9886cc5fa5531ec3999022a316e092bb4e97a314`
-- 签名：`release/tvguard-release.jks`，必须保持同一签名升级。
+- APK：`android/dist/TVGuard-2.1.3.apk`
+- SHA-256：`4d579a40c5c39392ad99551b32f738bb285bf73ee6f44d290133c75eecd9ccda`
+- 签名：`android/release/tvguard-release.jks`，必须保持同一签名升级。
+
+## 目录结构
+
+```text
+android/      Android 源码、构建工具、签名、APK 发布物
+miniprogram/  微信小程序
+windows/      Windows 原生安装器
+cloud/        微信云托管 Node 服务、Docker、SQL
+docs/         架构、测试、推广文档
+```
 
 ## 功能
 
@@ -42,7 +52,7 @@
 
 ```bash
 adb connect 电视IP:5555
-adb install -r dist/TVGuard-2.1.3.apk
+adb install -r android/dist/TVGuard-2.1.3.apk
 ```
 
 或使用 `install.sh`。HyperOS 真机需要：
@@ -92,8 +102,8 @@ ws_url=wss://tv.example.com/ws
 代码在：
 
 ```text
-remote/cloud/          微信云托管 Node.js 服务
-remote/miniprogram/    微信小程序
+cloud/                 微信云托管 Node.js 服务
+miniprogram/           微信小程序
 ```
 
 云端 API：
@@ -137,13 +147,13 @@ adb shell pm clear com.muyang.tvguard
 
 ## 从源码构建
 
-仓库版本的源码在 `apk/`，SDK/JDK/模型和签名文件不提交。构建时指向本机已有的工具目录和签名文件：
+源码、构建脚本、签名和构建工具在工作区 `android/`。构建时指向本机已有的工具目录和签名文件：
 
 ```bash
-cd apk
-TVGUARD_TOOLS=/path/to/TVlock \
-TVGUARD_KEYSTORE=/path/to/TVlock/release/tvguard-release.jks \
-TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/release/keystore-password.txt \
+cd android
+TVGUARD_TOOLS=/path/to/TVlock/android \
+TVGUARD_KEYSTORE=/path/to/TVlock/android/release/tvguard-release.jks \
+TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/android/release/keystore-password.txt \
 ./build.sh
 ```
 
@@ -157,7 +167,7 @@ TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/release/keystore-password.txt \
 输出：
 
 ```text
-dist/TVGuard-2.1.3.apk
+android/dist/TVGuard-2.1.3.apk
 ```
 
 ## 已验证
