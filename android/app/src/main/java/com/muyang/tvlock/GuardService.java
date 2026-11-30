@@ -513,10 +513,13 @@ public final class GuardService extends Service {
                     updateNotification();
                 } else if (Intent.ACTION_SCREEN_ON.equals(action)
                         || Intent.ACTION_USER_PRESENT.equals(action)) {
-                    if (!Store.isProvisioned(context) || !Store.isRelockOnScreenOff(GuardService.this)) {
+                    if (!Store.isProvisioned(context)) {
                         return;
                     }
                     if (!Store.isLocked(context)) {
+                        if (!Store.isRelockOnScreenOff(GuardService.this)) {
+                            return;
+                        }
                         Store.markLocked(context, "唤醒后重新锁定");
                     }
                     updateNotification();
@@ -593,9 +596,11 @@ public final class GuardService extends Service {
                             || previous == Display.STATE_DOZE
                             || previous == Display.STATE_DOZE_SUSPEND
                             || previous == Display.STATE_UNKNOWN)) {
-                        if (Store.isProvisioned(GuardService.this)
-                                && Store.isRelockOnScreenOff(GuardService.this)) {
+                        if (Store.isProvisioned(GuardService.this)) {
                             if (!Store.isLocked(GuardService.this)) {
+                                if (!Store.isRelockOnScreenOff(GuardService.this)) {
+                                    return;
+                                }
                                 Store.markLocked(GuardService.this, "唤醒后重新锁定");
                             }
                             Store.writeGuardHeartbeat(GuardService.this);

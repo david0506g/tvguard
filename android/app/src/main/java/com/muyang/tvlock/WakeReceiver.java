@@ -21,10 +21,10 @@ public final class WakeReceiver extends BroadcastReceiver {
             return;
         }
         String action = intent.getAction();
-        if (!Store.isRelockOnScreenOff(context)) {
-            return;
-        }
         if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+            if (!Store.isRelockOnScreenOff(context)) {
+                return;
+            }
             Store.noteScreenOff(context, "息屏广播");
             Store.markLocked(context, "息屏/待机");
             Store.writeGuardHeartbeat(context);
@@ -42,6 +42,9 @@ public final class WakeReceiver extends BroadcastReceiver {
                 return;
             }
             if (!Store.isLocked(context)) {
+                if (!Store.isRelockOnScreenOff(context)) {
+                    return;
+                }
                 Store.markLocked(context, "唤醒后重新锁定");
             }
             Log.i(TAG, "Wake detected (" + action + "), re-arming lock");
