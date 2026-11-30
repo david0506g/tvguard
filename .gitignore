@@ -20,3 +20,8 @@ out/
 .env.local
 *.pem
 *.p12
+# Android release signing — never commit
+release/
+*.jks
+*.keystore
+keystore-password*.txt
