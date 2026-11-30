@@ -89,7 +89,7 @@ android/dist/TVGuard-2.1.3.apk
 源码包**不包含 `.git` 历史**，云托管自动部署仍使用 Gitee 仓库：
 
 ```text
-git@gitee.com:xingfuxinxi_11990348/tvguard.git
+git@gitee.com:david0506/tvguard.git
 ```
 
 新电脑如果要继续发布云端：
@@ -214,7 +214,7 @@ node --check cloud/server.js
 
 ## 不包含
 
-- Gitee/Git 提交历史（仓库仍是 `git@gitee.com:xingfuxinxi_11990348/tvguard.git`）
+- Gitee/Git 提交历史（仓库仍是 `git@gitee.com:david0506/tvguard.git`）
 - 云托管环境变量真实值
 - 电视 ADB 私钥
 - 模拟器/AVD
