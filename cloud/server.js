@@ -220,6 +220,14 @@ async function saveUsage(deviceId, usage) {
       now()]);
 }
 
+async function deleteDeviceData(deviceId) {
+  await pool.query('DELETE FROM grants WHERE device_id = ?', [deviceId]);
+  await pool.query('DELETE FROM pauses WHERE device_id = ?', [deviceId]);
+  await pool.query('DELETE FROM schedules WHERE device_id = ?', [deviceId]);
+  await pool.query('DELETE FROM device_usage WHERE device_id = ?', [deviceId]);
+  await pool.query('DELETE FROM devices WHERE device_id = ?', [deviceId]);
+}
+
 async function currentPause(deviceId) {
   const [rows] = await pool.query(
     'SELECT * FROM pauses WHERE device_id=? AND end_at > ? ORDER BY end_at DESC LIMIT 1',
@@ -421,7 +429,7 @@ async function handle(req, res) {
     }
     const [existing] = await pool.query('SELECT * FROM devices WHERE device_id = ? LIMIT 1', [deviceId]);
     if (existing[0] && existing[0].bound_at > 0) {
-      return json(res, 409, { error: 'device already bound' });
+      return json(res, 409, { error: '电视已绑定小程序，请先在「护苗屏锁」小程序中解除绑定' });
     }
     const token = randomToken(32);
     const secret = crypto.randomBytes(32).toString('hex');
@@ -543,6 +551,22 @@ async function handle(req, res) {
       });
     }
     return json(res, 200, { ok: true, devices });
+  }
+
+  // Mini program: unbind/remove a TV from the current WeChat user.
+  const unbindMatch = url.pathname.match(/^\/api\/devices\/([A-Za-z0-9_-]{8,64})\/unbind$/);
+  if (req.method === 'POST' && unbindMatch) {
+    const session = await authenticateSession(req);
+    if (!session) return json(res, 401, { error: 'session unauthorized' });
+    const deviceId = unbindMatch[1];
+    const [rows] = await pool.query(
+      'SELECT device_id,name FROM devices WHERE device_id = ? AND openid = ? LIMIT 1',
+      [deviceId, session.openid]);
+    if (!rows[0]) return json(res, 404, { error: '设备不存在或不属于当前账号' });
+    const name = rows[0].name;
+    await deleteDeviceData(deviceId);
+    broadcast(deviceId, { type: 'unbound' });
+    return json(res, 200, { ok: true, deviceId, name });
   }
 
   // TV: local changes overwrite the cloud schedule (last writer wins).

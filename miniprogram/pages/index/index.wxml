@@ -48,6 +48,10 @@
         <button class="btn allow" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="grantDevice">临时允许</button>
       </view>
+      <view class="unbind-row">
+        <text class="unbind" data-id="{{item.deviceId}}" data-name="{{item.name}}"
+              bindtap="unbindDevice">解除绑定</text>
+      </view>
     </view>
   </view>
 

@@ -175,6 +175,12 @@ X-Device-Id: tv-...
 
 `GET /api/devices`，请求头同上。
 
+### 解除绑定
+
+`POST /api/devices/{deviceId}/unbind`，请求头同上。
+
+删除该设备及其授权/停用/时段/统计记录；在线电视会收到 `unbound` 消息并清空本地远程凭据。
+
 ### 授权
 
 `POST /api/devices/{deviceId}/grant`

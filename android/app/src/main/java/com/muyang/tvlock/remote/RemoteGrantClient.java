@@ -236,6 +236,17 @@ public final class RemoteGrantClient {
                         object.optString("payload", ""), object.optString("signature", ""));
                 return;
             }
+            if ("unbound".equals(type)) {
+                Store.clearRemoteBinding(appContext);
+                RemoteGrantManager.clear(appContext);
+                RemotePauseManager.clear(appContext);
+                synchronized (LOCK) {
+                    status = "未绑定";
+                    lastError = "";
+                }
+                stop(appContext);
+                return;
+            }
             if ("grant".equals(type)) {
                 boolean ok = RemoteGrantManager.handleEnvelope(appContext,
                         object.optString("payload", ""), object.optString("signature", ""));

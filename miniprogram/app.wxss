@@ -129,6 +129,16 @@ page {
   text-decoration: underline;
 }
 
+.unbind-row {
+  margin-top: 14rpx;
+  text-align: right;
+}
+.unbind {
+  color: #ff9b8f;
+  font-size: 24rpx;
+  text-decoration: underline;
+}
+
 .ad-card {
   margin-top: 8rpx;
   margin-bottom: 22rpx;

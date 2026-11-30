@@ -78,6 +78,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
     private PinPadView pinPad;
     private String pendingPin;
     private View initialFocus;
+    private View remoteFocus;
     private BroadcastReceiver screenOffReceiver;
     private final List<View> settingsFocusChain = new ArrayList<>();
     private boolean remotePolling;
@@ -295,6 +296,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
 
     private void showSettingsUi() {
         remotePolling = false;
+        remoteFocus = null;
         handler.removeCallbacks(remotePollRunnable);
         pinOverlay = null;
         pinPad = null;
@@ -317,14 +319,19 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
         addHeader(content, policy);
+        // Remote binding lives at the top: refreshes/polls rebuild this page and would otherwise
+        // force the user to scroll back down to the remote authorization card.
+        addRemoteCard(content);
         addStatusCard(content, policy);
         addRevivalCard(content);
         addSecurityCard(content, policy);
         addFaceCard(content, policy);
         addScheduleCard(content, policy);
-        addRemoteCard(content);
         addGuardCard(content);
         addAboutCard(content, policy);
+        if (remoteFocus != null) {
+            initialFocus = remoteFocus;
+        }
 
         installFocusChain(root);
         setContentView(root);
@@ -959,6 +966,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                 showSettingsUi();
             });
             card.addView(Ui.buttonRow(this, reconnect));
+            remoteFocus = reconnect;
             card.addView(Ui.hint(this,
                     "远程断线不会影响本地锁屏；家长授权到期后电视会自动重新上锁。"));
             return;
@@ -973,6 +981,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                 qrView.setImageBitmap(qr);
                 qrView.setBackgroundColor(Color.WHITE);
                 qrView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                qrView.setFocusable(true);
                 int pad = Ui.dp(this, 10);
                 qrView.setPadding(pad, pad, pad, pad);
                 LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(
@@ -980,6 +989,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                 qrLp.gravity = Gravity.CENTER_HORIZONTAL;
                 qrLp.topMargin = Ui.dp(this, 12);
                 card.addView(qrView, qrLp);
+                remoteFocus = qrView;
                 card.addView(Ui.hint(this,
                         "打开微信小程序「电视守护」→ 扫码绑定，扫描上面的二维码。"
                                 + "也可以手动输入下方绑定码。"));
@@ -1020,6 +1030,9 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
             });
         });
         card.addView(Ui.buttonRow(this, bind));
+        if (remoteFocus == null) {
+            remoteFocus = bind;
+        }
         card.addView(Ui.hint(this,
                 "电视端只保存设备令牌和每设备签名密钥，不保存家长微信身份；绑定后不需要手动输入设备 ID 或 Token。"));
     }

@@ -254,6 +254,28 @@ Page({
     });
   },
 
+  unbindDevice(e) {
+    const deviceId = e.currentTarget.dataset.id;
+    const deviceName = e.currentTarget.dataset.name || '电视';
+    wx.showModal({
+      title: '解除绑定',
+      content: `解除「${deviceName}」？电视需要重新生成绑定码；云端授权、停用和允许时段同步会停止。`,
+      confirmText: '解除',
+      confirmColor: '#e05a4f',
+      success: async (res) => {
+        if (!res.confirm) return;
+        try {
+          await app.login();
+          await request(`/api/devices/${deviceId}/unbind`, { method: 'POST' });
+          wx.showToast({ title: '已解除绑定', icon: 'success' });
+          await this.loadDevices();
+        } catch (err) {
+          wx.showToast({ title: err.message || '解除失败', icon: 'none' });
+        }
+      }
+    });
+  },
+
   grantDevice(e) {
     const deviceId = e.currentTarget.dataset.id;
     const deviceName = e.currentTarget.dataset.name || '电视';

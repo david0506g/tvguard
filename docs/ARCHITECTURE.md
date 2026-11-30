@@ -250,6 +250,8 @@ pause     临时禁止（阻止自动解锁）
 schedule  允许时段（写回电视本地 windows）
 ```
 
+另外，家长可以在小程序里「解除绑定」：云端删除设备及授权/停用/时段/统计记录，并向在线电视推送 `unbound`；电视收到后清空本地远程凭据，重新显示生成绑定码入口。
+
 ### 5.1 临时允许/禁止
 
 ```mermaid
@@ -420,6 +422,7 @@ erDiagram
 | POST | `/api/devices/:id/grant` | 小程序 | 临时允许 |
 | POST | `/api/devices/:id/pause` | 小程序 | 临时禁止 |
 | POST | `/api/devices/:id/pause/cancel` | 小程序 | 解除停用 |
+| POST | `/api/devices/:id/unbind` | 小程序 | 解除绑定并删除设备记录 |
 | GET/PUT | `/api/devices/:id/windows` | 小程序 | 读取/修改允许时段 |
 | WSS | `/ws` | TV | 实时下发 grant/pause/schedule |
 
