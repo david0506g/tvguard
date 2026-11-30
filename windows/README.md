@@ -25,6 +25,20 @@ docs\README.txt           本说明
 8. 程序安装 APK，执行基础权限、通知监听、前台服务授权，并启动电视端；
 9. 最后在电视上设置密码、启用无障碍。
 
+## 重新编译 exe
+
+`build-native.sh` 只负责打包，exe 需要单独用 Zig 0.14.1 交叉编译：
+
+```bash
+ZIG=/path/to/zig-0.14.1/zig
+ZIG_GLOBAL_CACHE_DIR=/tmp/zig-cache ZIG_LOCAL_CACHE_DIR=/tmp/zig-cache-local \
+  "$ZIG" cc -target x86_64-windows-gnu -O2 -Wl,--subsystem,windows \
+  -o native/TVGuardInstaller.exe native/main.c \
+  -luser32 -lgdi32 -lcomctl32
+```
+
+然后回到 `windows/` 执行 `./build-native.sh`。
+
 ## 说明
 
 - 原生 Win32，不需要 Electron、Node、Android SDK 或额外 ADB。
