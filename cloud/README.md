@@ -138,6 +138,8 @@ POST /api/devices/{deviceId}/grant {minutes:120}
 
 电视保存 `token`、`secret`，显示 `bindCode`。
 
+如果该 `deviceId` 已有绑定（例如电视卸载重装后 deviceId 不变），生成新绑定码会先删除旧设备记录、授权/停用/时段/统计数据，并向旧连接推送 `unbound`，然后返回新的 `bindCode`。因此电视端不需要保留旧 token 才能重新绑定。
+
 ### 电视查询状态
 
 `GET /api/device/status`

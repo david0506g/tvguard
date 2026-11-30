@@ -429,7 +429,12 @@ async function handle(req, res) {
     }
     const [existing] = await pool.query('SELECT * FROM devices WHERE device_id = ? LIMIT 1', [deviceId]);
     if (existing[0] && existing[0].bound_at > 0) {
-      return json(res, 409, { error: '电视已绑定小程序，请先在「护苗屏锁」小程序中解除绑定' });
+      // A reinstall keeps the same deviceId. Tapping "generate binding code" on the TV is an
+      // explicit rebind request: clear the old binding and its remote state, then issue a new
+      // code. The TV itself is the only party that knows it is asking again (deviceId is derived
+      // from the TV's Android ID), so do not require the old token, which is gone after reinstall.
+      broadcast(deviceId, { type: 'unbound' });
+      await deleteDeviceData(deviceId);
     }
     const token = randomToken(32);
     const secret = crypto.randomBytes(32).toString('hex');
