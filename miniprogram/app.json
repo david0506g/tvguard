@@ -3,7 +3,6 @@
     "pages/index/index",
     "pages/windows/windows"
   ],
-  "lazyCodeLoading": "requiredComponents",
   "window": {
     "navigationBarTitleText": "护苗屏锁",
     "navigationBarBackgroundColor": "#07111f",
