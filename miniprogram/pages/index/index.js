@@ -48,6 +48,7 @@ Page({
   },
 
   onLoad() {
+    // 分享入口只放在右上角菜单，不在页面里放按钮。
     wx.showShareMenu({
       withShareTicket: true,
       menus: ['shareAppMessage', 'shareTimeline']

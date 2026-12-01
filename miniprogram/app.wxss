@@ -129,13 +129,6 @@ page {
   text-decoration: underline;
 }
 
-.share-btn {
-  margin-top: 16rpx;
-}
-.share-hint {
-  margin-top: 10rpx;
-}
-
 .unbind-row {
   margin-top: 14rpx;
   text-align: right;
