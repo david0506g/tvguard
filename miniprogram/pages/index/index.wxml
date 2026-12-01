@@ -18,7 +18,6 @@
     <view class="section-head">
       <view class="section-title">我的电视</view>
       <view class="head-actions">
-        <view class="head-btn" hover-class="head-btn-hover" bindtap="manageWindows">允许时段</view>
         <view class="head-btn" hover-class="head-btn-hover" bindtap="loadDevices">刷新</view>
       </view>
     </view>
@@ -53,6 +52,37 @@
               bindtap="unbindDevice">解除绑定</text>
       </view>
     </view>
+  </view>
+
+  <view class="card">
+    <view class="section-head">
+      <view class="section-title">允许时段</view>
+      <view class="head-actions">
+        <picker wx:if="{{devices.length > 1}}" mode="selector" range="{{devices}}" range-key="displayName"
+                value="{{selectedDeviceIndex}}" bindchange="onWindowDeviceChange">
+          <view class="head-btn" hover-class="head-btn-hover">{{windowDeviceName || '选择电视'}}</view>
+        </picker>
+        <view wx:if="{{devices.length}}" class="head-btn" hover-class="head-btn-hover" bindtap="manageSelectedWindows">管理</view>
+      </view>
+    </view>
+    <view wx:if="{{!devices.length}}" class="muted" style="margin-top:16rpx;">
+      绑定电视后可设置允许时段。
+    </view>
+    <block wx:else>
+      <view class="muted" style="margin-top:12rpx;">当前电视：{{windowDeviceName || '电视'}}</view>
+      <view wx:if="{{windowsLoading}}" class="muted" style="margin-top:16rpx;">加载中…</view>
+      <view wx:elif="{{windowsError}}" class="error" style="margin-top:16rpx;">{{windowsError}}</view>
+      <view wx:elif="{{!windows.length}}" class="muted" style="margin-top:16rpx;">
+        这台电视还没有允许时段。点「管理」添加。
+      </view>
+      <view wx:else>
+        <view wx:for="{{windows}}" wx:key="index" class="window-row">
+          <view class="window-main">
+            <view class="device-name">{{item.daysText}} {{item.start}}–{{item.end}}</view>
+          </view>
+        </view>
+      </view>
+    </block>
   </view>
 
   <view class="muted">远程授权仅控制 TVGuard 的锁屏策略；电视必须在线。</view>

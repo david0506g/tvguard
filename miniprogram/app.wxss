@@ -129,6 +129,24 @@ page {
   text-decoration: underline;
 }
 
+.window-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #2a4056;
+}
+.window-row:last-child {
+  border-bottom: none;
+}
+.window-main {
+  flex: 1;
+}
+.window-row .device-name {
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
 .unbind-row {
   margin-top: 14rpx;
   text-align: right;

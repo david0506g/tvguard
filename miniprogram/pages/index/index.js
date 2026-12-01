@@ -44,7 +44,13 @@ Page({
     manualBindOpen: false,
     devices: [],
     busy: false,
-    message: ''
+    message: '',
+    selectedDeviceIndex: 0,
+    windowDeviceId: '',
+    windowDeviceName: '',
+    windows: [],
+    windowsLoading: false,
+    windowsError: ''
   },
 
   onLoad() {
@@ -100,11 +106,76 @@ Page({
           uptimeText: formatDurationMs(d.usage.uptimeMs),
           reportedText: formatDateTime(d.usage.reportedAt)
         } : null;
-        return { ...d, activeGrant, pause, usage };
+        return { ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage };
       });
-      this.setData({ devices, message: '' });
+      let selectedDeviceIndex = 0;
+      if (devices.length) {
+        const previousId = this.data.windowDeviceId;
+        const previousIndex = devices.findIndex((d) => d.deviceId === previousId);
+        if (previousIndex >= 0) {
+          selectedDeviceIndex = previousIndex;
+        } else if (this.data.selectedDeviceIndex < devices.length) {
+          selectedDeviceIndex = this.data.selectedDeviceIndex;
+        }
+      }
+      this.setData({ devices, message: '', selectedDeviceIndex });
+      this.loadWindowsForSelected();
     } catch (e) {
       this.setData({ message: e.message || '加载设备失败，请手动重试' });
+    }
+  },
+
+  async loadWindowsForSelected() {
+    const devices = this.data.devices || [];
+    const index = Math.min(Math.max(0, this.data.selectedDeviceIndex || 0),
+      Math.max(0, devices.length - 1));
+    const device = devices[index];
+    if (!device) {
+      this.setData({
+        windows: [],
+        windowsLoading: false,
+        windowsError: '',
+        windowDeviceId: '',
+        windowDeviceName: ''
+      });
+      return;
+    }
+    this.setData({
+      windowsLoading: true,
+      windowsError: '',
+      windowDeviceId: device.deviceId,
+      windowDeviceName: device.name || '电视'
+    });
+    try {
+      const data = await request(`/api/devices/${device.deviceId}/windows`);
+      if (this.data.windowDeviceId !== device.deviceId) return;
+      const windows = (data.windows || []).map((w) => ({
+        days: w.days,
+        start: w.start,
+        end: w.end,
+        daysText: daysText(w.days)
+      }));
+      this.setData({ windows, windowsLoading: false });
+    } catch (e) {
+      if (this.data.windowDeviceId !== device.deviceId) return;
+      this.setData({
+        windows: [],
+        windowsLoading: false,
+        windowsError: e.message || '允许时段加载失败'
+      });
+    }
+  },
+
+  onWindowDeviceChange(e) {
+    this.setData({ selectedDeviceIndex: Number(e.detail.value) || 0 });
+    this.loadWindowsForSelected();
+  },
+
+  manageSelectedWindows() {
+    const devices = this.data.devices || [];
+    const device = devices[this.data.selectedDeviceIndex];
+    if (device) {
+      this.openWindowsFor(device.deviceId, device.name);
     }
   },
 
@@ -145,26 +216,6 @@ Page({
     } finally {
       this.setData({ busy: false });
     }
-  },
-
-  manageWindows() {
-    const devices = this.data.devices || [];
-    if (!devices.length) {
-      wx.showToast({ title: '先绑定电视', icon: 'none' });
-      return;
-    }
-    if (devices.length === 1) {
-      const d = devices[0];
-      this.openWindowsFor(d.deviceId, d.name);
-      return;
-    }
-    wx.showActionSheet({
-      itemList: devices.map((d) => d.name || d.deviceId),
-      success: (res) => {
-        const d = devices[res.tapIndex];
-        if (d) this.openWindowsFor(d.deviceId, d.name);
-      }
-    });
   },
 
   openWindowsFor(deviceId, name) {
@@ -377,6 +428,16 @@ Page({
     });
   }
 });
+
+const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
+
+function daysText(days) {
+  const values = (days || []).map(Number).sort((a, b) => a - b);
+  if (values.length === 7) return '每天';
+  if (values.join(',') === '1,2,3,4,5') return '工作日';
+  if (values.join(',') === '6,7') return '周末';
+  return values.map((d) => DAY_LABELS[d - 1]).join(' ');
+}
 
 function parseBindCode(text) {
   const value = String(text || '').trim();
