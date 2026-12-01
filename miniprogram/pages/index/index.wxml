@@ -10,6 +10,8 @@
       <input class="input" maxlength="12" placeholder="例如 A7K9Q2" value="{{bindCode}}" bindinput="onCodeInput" />
       <button class="btn secondary" bindtap="bindDevice" loading="{{busy}}">手动绑定</button>
     </block>
+    <button class="btn secondary share-btn" open-type="share">分享给朋友</button>
+    <view class="muted share-hint">分享的是小程序；对方打开后看到的是自己绑定的电视。</view>
     <view wx:if="{{message}}" class="error">{{message}}</view>
     <button wx:if="{{message}}" class="btn secondary" size="mini" bindtap="retryLoad">重试</button>
   </view>
@@ -52,13 +54,6 @@
         <text class="unbind" data-id="{{item.deviceId}}" data-name="{{item.name}}"
               bindtap="unbindDevice">解除绑定</text>
       </view>
-    </view>
-  </view>
-
-  <view class="ad-card" wx:if="{{!adError}}">
-    <ad wx:if="{{adUnitId}}" unit-id="{{adUnitId}}" binderror="onAdError"></ad>
-    <view wx:else class="ad-placeholder">
-      <view class="ad-label">广告位</view>
     </view>
   </view>
 

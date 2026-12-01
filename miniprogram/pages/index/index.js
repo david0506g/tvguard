@@ -44,9 +44,14 @@ Page({
     manualBindOpen: false,
     devices: [],
     busy: false,
-    message: '',
-    adUnitId: config.adUnitId || '',
-    adError: false
+    message: ''
+  },
+
+  onLoad() {
+    wx.showShareMenu({
+      withShareTicket: true,
+      menus: ['shareAppMessage', 'shareTimeline']
+    });
   },
 
   onShow() {
@@ -65,10 +70,6 @@ Page({
     } catch (e) {
       this.setData({ message: e.message || '云服务暂不可用，请手动重试' });
     }
-  },
-
-  onAdError() {
-    this.setData({ adError: true });
   },
 
   onCodeInput(e) {
@@ -332,6 +333,22 @@ Page({
         this.confirmGrant(deviceId, deviceName, minutes);
       }
     });
+  },
+
+  onShareAppMessage() {
+    return {
+      title: '护苗屏锁 · 给电视装一个时间管家',
+      path: '/pages/index/index',
+      imageUrl: '/assets/share.png'
+    };
+  },
+
+  onShareTimeline() {
+    return {
+      title: '护苗屏锁 · 给电视装一个时间管家',
+      query: '',
+      imageUrl: '/assets/share.png'
+    };
   },
 
   confirmGrant(deviceId, deviceName, minutes) {
