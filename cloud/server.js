@@ -3,7 +3,7 @@
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
-const mysql = require('mysql2/promise');
+const mysql = require('./sqlite-compat');
 const { WebSocketServer } = require('ws');
 
 const PORT = Number(process.env.PORT || 80);
@@ -18,8 +18,8 @@ const BIND_TTL_MS = 10 * 60 * 1000;
 const MAX_BODY = 16 * 1024;
 const MAX_GRANT_MINUTES = 720;
 
-if (!MYSQL_URL) {
-  console.error('MYSQL_URL is required');
+if (!process.env.SQLITE_URL && !MYSQL_URL) {
+  console.error('SQLITE_URL is required (e.g. sqlite:/srv/app/data/tvguard.db)');
   process.exit(1);
 }
 if (!MOCK_WECHAT && (!WX_APPID || !WX_SECRET)) {
@@ -30,7 +30,7 @@ if (!PUBLIC_WSS_URL) {
   process.exit(1);
 }
 
-const pool = mysql.createPool(MYSQL_URL);
+const pool = mysql.createPool(process.env.SQLITE_URL || 'sqlite:./data/app.db');
 const SERVICE_VERSION = '2.1.3-dev.3';
 
 const online = new Map(); // deviceId -> Set<WebSocket>
