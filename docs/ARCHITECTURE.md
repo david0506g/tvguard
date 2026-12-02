@@ -507,7 +507,7 @@ Git push
 小程序：
 
 ```text
-env: tvguard-prod-...
+env: your-cloud-env-id
 service: your-cloud-service
 apiBase: https://tv.example.com
 ```

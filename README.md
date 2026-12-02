@@ -76,25 +76,26 @@ adb install -r android/dist/TVGuard-2.1.3.apk
 
 ### APK 端
 
-编辑：
+远程地址不写在源码里。复制模板并在本机填写：
 
-```text
-app/src/main/assets/remote_config.properties
+```bash
+cp android/local.properties.example android/local.properties
 ```
 
 ```properties
-api_base=https://你的云托管域名
-ws_url=wss://你的云托管域名/ws
+remote.api_base=https://你的云托管域名
+remote.ws_url=wss://你的云托管域名/ws
 ```
 
-当前默认：
+`android/local.properties` 已被 git 忽略。`android/build.sh` 会据此生成
+`android/app/src/main/assets/remote_config.properties`（同样忽略），再打进 APK。
+优先级：
 
-```properties
-api_base=https://tv.example.com
-ws_url=wss://tv.example.com/ws
-```
+1. `android/local.properties`
+2. 已存在的 `android/app/src/main/assets/remote_config.properties`
+3. `remote_config.properties.example`（占位，远程功能不可用）
 
-**电视网络必须能解析并访问这个 HTTPS/WSS 域名。** 如果换域名，改这个文件后重新执行 `./build.sh`。
+**电视网络必须能解析并访问这个 HTTPS/WSS 域名。** 换域名后重新执行 `./build.sh`。
 
 ### 绑定流程
 
@@ -154,12 +155,37 @@ adb shell pm clear com.muyang.tvguard
 
 会清除密码、时段、人脸和远程绑定状态；云端设备记录需在小程序/云端另行解绑。
 
+## 本地敏感配置（不进入 git）
+
+仓库只提交 `*.example`。复制成真实文件后，这些文件已被忽略：
+
+| 文件 | 用途 | 模板 |
+| --- | --- | --- |
+| `android/local.properties` | APK 远程服务地址 | `android/local.properties.example` |
+| `miniprogram/config.local.js` | 小程序云环境/服务/备用域名 | `miniprogram/config.example.js` |
+| `cloud/.env` | 本地云端环境变量 | `cloud/.env.example` |
+| `macos/local.env` | macOS 签名/公证 | `macos/local.env.example` |
+| `android/release/` | 发布签名 keystore 与密码 | 自行保管，整个目录忽略 |
+
+```bash
+cp android/local.properties.example android/local.properties
+cp miniprogram/config.example.js miniprogram/config.local.js
+cp macos/local.env.example macos/local.env
+./scripts/setup-miniprogram.sh
+```
+
+小程序 `config.js` 是由 `config.local.js`（优先）或 `config.example.js` 生成的忽略文件；
+编辑 `config.local.js` 后重新运行 `scripts/setup-miniprogram.sh`。
+
+真实 `MYSQL_URL`、`WX_SECRET`、keystore 密码不要写进仓库；云端使用云托管环境变量。
+
 ## 从源码构建
 
 源码、构建脚本、签名和构建工具在工作区 `android/`。构建时指向本机已有的工具目录和签名文件：
 
 ```bash
 cd android
+cp local.properties.example local.properties   # fill remote endpoints
 TVGUARD_TOOLS=/path/to/TVlock/android \
 TVGUARD_KEYSTORE=/path/to/TVlock/android/release/tvguard-release.jks \
 TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/android/release/keystore-password.txt \

@@ -63,10 +63,12 @@ xcrun notarytool store-credentials "your-notary-profile" \
   --apple-id "<apple-id>" --team-id "<team-id>"
 ```
 
-然后构建：
+然后复制本地配置并填写：
 
 ```bash
-NOTARY_PROFILE=your-notary-profile ./build-macos.sh
+cp local.env.example local.env
+# 编辑 local.env，设置 SIGN_IDENTITY / NOTARY_PROFILE
+./build-macos.sh
 ```
 
 校验：

@@ -19,7 +19,8 @@ cloud/                     Node.js 云托管服务
 
 miniprogram/               微信小程序
 ├── app.js
-├── config.js
+├── config.example.js     模板（提交）
+├── config.local.js       本地真实配置（忽略）
 └── pages/index/
 ```
 
@@ -92,10 +93,11 @@ MVP 固定 **1 个实例**，因为 `online` 连接表在进程内。多实例�
 ## 三、小程序
 
 1. 用微信开发者工具打开 `miniprogram`；
-2. 修改 `project.config.json` 的 `appid`；
-3. 修改 `config.js` 的 `apiBase` 为 `https://tv.example.com`；
-4. 在小程序后台把 `https://tv.example.com` 加入 request 合法域名；
-5. 真机调试时可在开发工具里关闭“不校验合法域名”。
+2. 按需修改 `project.config.json` 的 `appid`（appid 是公开标识，不是密钥）；
+3. 复制 `config.example.js` 为 `config.local.js`，填入云环境/服务/备用域名；
+4. 运行 `./scripts/setup-miniprogram.sh` 生成被忽略的 `config.js`；
+5. 在小程序后台把域名加入 request 合法域名；
+6. 真机调试时可在开发工具里关闭“不校验合法域名”。
 
 小程序流程：
 
@@ -217,12 +219,13 @@ wx.cloud.callContainer({
 });
 ```
 
-`config.js`：
+`config.local.js`：
 
 ```js
 module.exports = {
   env: 'your-cloud-env-id',
-  service: 'your-cloud-service'
+  service: 'your-cloud-service',
+  apiBase: 'https://tv.example.com'
 };
 ```
 
@@ -273,10 +276,10 @@ curl -X POST http://127.0.0.1:8080/api/device/register \
 
 ## 七、后续 APK 接入
 
-最终 APK 会读取 `remote_config.properties` 的云托管域名，启动绑定码流程，保存设备 token/secret，连接 `wss://`。不再要求用户手动输入设备 ID 或 Token；本地模式不联网。
+最终 APK 会读取构建时生成的 `remote_config.properties`（来自 `android/local.properties`）中的云托管域名，启动绑定码流程，保存设备 token/secret，连接 `wss://`。不再要求用户手动输入设备 ID 或 Token；本地模式不联网。
 
 当前仓库的 `TVGuard-1.4.1-local.apk` 是本地回归包；合并远程模块后的统一 APK 将沿用同一包名和签名，只安装一次。
 
 ## 广告位（暂不接入）
 
-小程序当前不展示广告位，也没有底部占位。后续需要时再按微信「流量主」流程接入官方 `<ad>` 组件，并恢复 `config.js` 中的 `adUnitId` 配置。
+小程序当前不展示广告位，也没有底部占位。后续需要时再按微信「流量主」流程接入官方 `<ad>` 组件，并在本地配置中增加广告位。

@@ -46,7 +46,7 @@ SHA-256：`4d579a40c5c39392ad99551b32f738bb285bf73ee6f44d290133c75eecd9ccda`
 ## 三、未完成/风险
 
 - 真实小米电视 + 真实公网 WSS 的完整绑定/授权需真机复测；
-- 当前 APK 写死默认域名 `tv.example.com`，该域名必须在电视网络可解析；如不可用，修改 `android/app/src/main/assets/remote_config.properties` 后重新构建；
+- 远程域名来自 `android/local.properties`（git-ignored），构建时生成 `remote_config.properties`；该域名必须在电视网络可解析；
 - 远程服务公网接口目前依赖 `X-WX-OPENID`，正式收费前需要收紧来源校验或拆分内网小程序服务；
 - 微信支付/权益校验尚未实现，`REQUIRE_ENTITLEMENT=0`；
 - 人脸不是强活体检测；

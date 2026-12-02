@@ -4,6 +4,7 @@ release/
 tools/
 .android/
 local.properties
+app/src/main/assets/remote_config.properties
 *.jks
 *.keystore
 *.idsig

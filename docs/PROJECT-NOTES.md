@@ -65,7 +65,7 @@
 4. **品牌统一**：APK 内标签仍是「电视守护」，小程序已是「护苗屏锁」，逐步统一。
 5. **安装视频**：60 秒「电视开 ADB → 电脑安装 → 小程序绑定」。
 6. **小程序上线**：主体/类目、域名、转发分享。
-7. **域名**：候选 `youngtvguard.com/.cn` 等，尚未注册；换域名需改 `remote_config.properties` 并重新构建 APK。
+7. **域名**：候选 `youngtvguard.com/.cn` 等，尚未注册；换域名需改 `android/local.properties` 并重新构建 APK。
 
 ## 6. 构建速查
 

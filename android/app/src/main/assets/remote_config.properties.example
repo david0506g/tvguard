@@ -1,0 +1,4 @@
+# Copy to remote_config.properties for a manual build, or let build.sh generate
+# the real file from android/local.properties. The real file is git-ignored.
+api_base=https://tv.example.com
+ws_url=wss://tv.example.com/ws

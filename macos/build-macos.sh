@@ -2,6 +2,15 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
+
+# Local signing/notarization settings (git-ignored). Copy local.env.example to
+# local.env and fill in your identity/profile; do not put Apple passwords in it.
+if [[ -f "$HERE/local.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$HERE/local.env"
+  set +a
+fi
 APK="${1:-$ROOT/android/dist/TVGuard-2.1.3.apk}"
 ADB_BIN="${ADB_BIN:-$ROOT/android/tools/sdk/platform-tools/adb}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
