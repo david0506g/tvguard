@@ -10,7 +10,7 @@
 - APK：`android/dist/TVGuard-2.1.3.apk`
 - 已发布 Release（旧包）APK SHA-256：`4e3d849f2366d6992ee1ef632c8a3aae7e93c61427ac71c2a4233b424096ceee`；当前源码构建的新包哈希会不同
 - 下载：[Gitee Releases](https://gitee.com/david0506/tvguard-Releases/releases/tag/v2.1.3)
-- 签名：`android/release/tvguard-release.jks`。签名证书未变，但新包名 `com.muyang.tvguard` 不能直接覆盖旧版应用。
+- 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
 > **本仓库只提交占位符，不包含可用的远程域名、云托管环境 ID 或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
 
