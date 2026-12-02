@@ -1,0 +1,18 @@
+{
+  "include": [
+    "android/local.properties",
+    "android/app/src/main/assets/remote_config.properties",
+    "android/release/tvguard-release.jks",
+    "android/release/keystore-password.txt",
+    "miniprogram/config.local.js",
+    "miniprogram/config.js",
+    "miniprogram/project.private.config.json",
+    "macos/local.env",
+    "cloud/.env",
+    "private/**/*"
+  ],
+  "exclude": [
+    "private/**/*.md",
+    "private/**/*.example"
+  ]
+}

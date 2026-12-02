@@ -213,6 +213,14 @@ cp macos/local.env.example macos/local.env
 
 真实 `MYSQL_URL`、`WX_SECRET`、keystore 密码不要写进仓库；云端使用云托管环境变量。
 
+敏感配置可用加密归档迁移：
+
+```bash
+/usr/bin/python3 scripts/private_config.py
+```
+
+详见 [docs/PRIVATE-CONFIG.md](docs/PRIVATE-CONFIG.md)。
+
 ## 从源码构建
 
 源码、构建脚本、签名和构建工具在工作区 `android/`。构建时指向本机已有的工具目录和签名文件：

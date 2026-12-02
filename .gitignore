@@ -28,3 +28,7 @@ release/
 *.keystore
 *.idsig
 keystore-password*.txt
+private/
+*.private-backup
+__pycache__/
+*.pyc
