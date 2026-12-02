@@ -277,7 +277,7 @@ final class InstallerModel: ObservableObject {
 
     private var apkURL: URL? {
         guard let base = Bundle.main.resourceURL else { return nil }
-        let url = base.appendingPathComponent("runtime/TVGuard-2.1.3.apk")
+        let url = base.appendingPathComponent("runtime/TVGuard-2.1.4.apk")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 

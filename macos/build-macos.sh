@@ -11,7 +11,7 @@ if [[ -f "$HERE/local.env" ]]; then
   source "$HERE/local.env"
   set +a
 fi
-APK="${1:-$ROOT/android/dist/TVGuard-2.1.3.apk}"
+APK="${1:-$ROOT/android/dist/TVGuard-2.1.4.apk}"
 ADB_BIN="${ADB_BIN:-$ROOT/android/tools/sdk/platform-tools/adb}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
@@ -68,7 +68,7 @@ fi
 echo "[3/7] bundle adb and APK"
 cp "$ADB_BIN" "$APP/Contents/Resources/runtime/adb/adb"
 chmod +x "$APP/Contents/Resources/runtime/adb/adb"
-cp "$APK" "$APP/Contents/Resources/runtime/TVGuard-2.1.3.apk"
+cp "$APK" "$APP/Contents/Resources/runtime/TVGuard-2.1.4.apk"
 
 echo "[4/7] sign"
 if [[ -n "$SIGN_IDENTITY" ]]; then

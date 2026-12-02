@@ -33,7 +33,7 @@
 
 ```bash
 cd macos
-./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
+./build-macos.sh ../android/dist/TVGuard-2.1.4.apk
 ```
 
 输出：

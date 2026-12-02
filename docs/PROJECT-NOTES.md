@@ -48,6 +48,7 @@
 | 2.1.0 | 使用时长统计、临时停用 |
 | 2.1.1–2.1.2 | 小程序布局/交互修复、允许时段双向编辑 |
 | 2.1.3 | 当前版本：Telemetry、pause、双向时段、Windows 安装器 |
+| 2.1.4 | 应用包名 `com.muyang.tvguard`、新 Android 证书 `CN=TVGuard`、MIT License；2.1.3 旧包下架。 |
 
 ## 4. 当前状态（2026-11-30）
 
@@ -96,7 +97,7 @@ cd windows && ./build-native.sh
 
 ```bash
 cd macos
-NOTARY_PROFILE=your-notary-profile ./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
+NOTARY_PROFILE=your-notary-profile ./build-macos.sh ../android/dist/TVGuard-2.1.4.apk
 ```
 
 输出 `TVGuard-Installer-macOS.dmg`、`TVGuard-Installer-macOS.zip` 和 `build/TVGuardInstaller.app`；脚本会做 universal 编译、Developer ID 签名、Apple 公证、staple 和 `--self-test`。

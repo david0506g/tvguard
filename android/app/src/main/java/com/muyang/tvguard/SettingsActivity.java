@@ -514,7 +514,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
             String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             return version == null ? "2.0.1" : version;
         } catch (Exception e) {
-            return "2.1.3";
+            return "2.1.4";
         }
     }
 

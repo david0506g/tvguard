@@ -55,7 +55,7 @@ cd android
 成功输出：
 
 ```text
-android/dist/TVGuard-2.1.3.apk
+android/dist/TVGuard-2.1.4.apk
 ```
 
 签名必须保持 `android/release/tvguard-release.jks` 不变。注意应用包名已改为 `com.muyang.tvguard`，不能覆盖旧版；需要先卸载旧版再安装。
@@ -167,7 +167,7 @@ windows/TVGuard-Installer-Windows-x64.zip
 
 ```bash
 cd windows
-./build-native.sh ../android/dist/TVGuard-2.1.3.apk
+./build-native.sh ../android/dist/TVGuard-2.1.4.apk
 ```
 
 `build-native.sh` 会下载 Windows platform-tools 并生成 zip；需要 `curl`、`unzip`、`zip`。
@@ -193,7 +193,7 @@ macos/TVGuard-Installer-macOS.zip
 
 ```bash
 cd macos
-NOTARY_PROFILE=your-notary-profile ./build-macos.sh ../android/dist/TVGuard-2.1.3.apk
+NOTARY_PROFILE=your-notary-profile ./build-macos.sh ../android/dist/TVGuard-2.1.4.apk
 ```
 
 ## DeepSeek Harness
@@ -227,14 +227,14 @@ node --check cloud/server.js
 解压后核对：
 
 ```bash
-shasum -a 256 android/dist/TVGuard-2.1.3.apk
+shasum -a 256 android/dist/TVGuard-2.1.4.apk
 cat android/dist/SHA256SUMS
 ```
 
 当前 APK：
 
 ```text
-android/dist/TVGuard-2.1.3.apk
+android/dist/TVGuard-2.1.4.apk
 ```
 
 如果新电脑重新编译，APK 哈希会变化（构建时间戳导致），但签名证书必须仍是：

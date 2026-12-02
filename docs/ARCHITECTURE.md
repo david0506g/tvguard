@@ -89,7 +89,7 @@ sequenceDiagram
 3. 轮询 adb devices
    - unauthorized：提示电视上允许
    - device：继续
-4. adb install -r -g TVGuard-2.1.3.apk
+4. adb install -r -g TVGuard-2.1.4.apk
 5. 授予/配置：
    - SYSTEM_ALERT_WINDOW
    - POST_NOTIFICATIONS
@@ -517,7 +517,7 @@ Windows 安装器：
 ```text
 TVGuardInstaller.exe
 runtime/adb/adb.exe
-runtime/TVGuard-2.1.3.apk
+runtime/TVGuard-2.1.4.apk
 docs/README.txt
 ```
 
@@ -527,7 +527,7 @@ macOS 安装助手：
 TVGuard-Installer-macOS.dmg      Developer ID 签名、Apple 公证并 staple
 TVGuardInstaller.app
 Contents/Resources/runtime/adb/adb
-Contents/Resources/runtime/TVGuard-2.1.3.apk
+Contents/Resources/runtime/TVGuard-2.1.4.apk
 ```
 
 ---

@@ -1,15 +1,15 @@
-# 电视守护 TV Guard 2.1.3
+# 电视守护 TV Guard 2.1.4
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
 - 包名：`com.muyang.tvguard`
-- 版本：`2.1.3 (17)`
-- **注意：源码 HEAD 的应用包名已改为 `com.muyang.tvguard`。已发布的 2.1.3 Release 使用的是旧包名，不能覆盖升级；安装新包前需要先在电视上卸载旧版，本地设置和绑定需要重新配置/生成绑定码。**
+- 版本：`2.1.4 (18)`
+- **注意：2.1.4 使用新的应用包名 `com.muyang.tvguard` 和新的 Android 签名证书。2.1.3 及更早版本使用旧包名/旧证书，不能覆盖升级；请先卸载旧版，再安装 2.1.4。本地设置和云端绑定需要重新配置/生成绑定码。**
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`android/dist/TVGuard-2.1.3.apk`
-- 已发布 Release（旧包）APK SHA-256：`4e3d849f2366d6992ee1ef632c8a3aae7e93c61427ac71c2a4233b424096ceee`；当前源码构建的新包哈希会不同
-- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard-Releases/releases/tag/v2.1.3)
+- APK：`android/dist/TVGuard-2.1.4.apk`
+- APK SHA-256：`51d4074f114c1dda4913999b1f45aaf18191ac43a62d1c01f51b6aa2cf7b395a`
+- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.4)
 - 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
 > **本仓库只提交占位符，不包含可用的远程域名、云托管环境 ID 或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
@@ -89,7 +89,7 @@ docs/         架构、测试、推广文档
 
 ```bash
 adb connect 电视IP:5555
-adb install -r android/dist/TVGuard-2.1.3.apk
+adb install -r android/dist/TVGuard-2.1.4.apk
 ```
 
 或使用图形安装助手（内置 adb + APK，输入电视 IP 即可）：
@@ -236,7 +236,7 @@ TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/android/release/keystore-password
 输出：
 
 ```text
-android/dist/TVGuard-2.1.3.apk
+android/dist/TVGuard-2.1.4.apk
 ```
 
 ## 已验证

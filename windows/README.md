@@ -7,7 +7,7 @@ Windows x64 原生程序，不再使用 Electron，因此不需要 300MB 运行�
 ```text
 TVGuardInstaller.exe      根目录唯一 exe，原生 Win32 程序
 runtime\adb\              adb.exe + Windows DLL
-runtime\TVGuard-2.1.3.apk 电视端安装包
+runtime\TVGuard-2.1.4.apk 电视端安装包
 docs\README.txt           本说明
 ```
 

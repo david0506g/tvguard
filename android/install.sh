@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-APK="$ROOT/dist/TVGuard-2.1.3.apk"
+APK="$ROOT/dist/TVGuard-2.1.4.apk"
 PKG="com.muyang.tvguard"
 COMPONENT="$PKG/$PKG.LockAccessibilityService"
 SERIAL="${ADB_SERIAL:-}"

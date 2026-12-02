@@ -315,7 +315,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         g_title = make_static(hwnd, L"TVGuard 安装助手", 98, 22, 540, 42, SS_LEFT);
         g_subtitle = make_static(hwnd, L"电视守护 · 一条龙 ADB 安装与授权", 100, 66, 540, 22, SS_LEFT);
-        g_version = make_static(hwnd, L"TVGuard 2.1.3", 680, 32, 170, 22, SS_RIGHT);
+        g_version = make_static(hwnd, L"TVGuard 2.1.4", 680, 32, 170, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 130, 720, 24, SS_LEFT);
         g_help = make_static(hwnd,
@@ -345,7 +345,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
             50, 505, 780, 170, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.3 · 安装完成后请在电视上设置密码并启用无障碍",
+            L"内置 ADB · TVGuard 2.1.4 · 安装完成后请在电视上设置密码并启用无障碍",
             30, 725, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
@@ -406,7 +406,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 return 0;
             }
             if (!file_exists(g_apk_path)) {
-                MessageBoxW(hwnd, L"runtime\\TVGuard-2.1.3.apk 不存在，请完整解压安装包。", APP_TITLE, MB_ICONERROR);
+                MessageBoxW(hwnd, L"runtime\\TVGuard-2.1.4.apk 不存在，请完整解压安装包。", APP_TITLE, MB_ICONERROR);
                 return 0;
             }
             EnableWindow(g_install, FALSE);
@@ -542,7 +542,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     wchar_t adb_dir[MAX_PATH];
     join_path(adb_dir, MAX_PATH, g_runtime_dir, L"adb");
     join_path(g_adb_path, MAX_PATH, adb_dir, L"adb.exe");
-    join_path(g_apk_path, MAX_PATH, g_runtime_dir, L"TVGuard-2.1.3.apk");
+    join_path(g_apk_path, MAX_PATH, g_runtime_dir, L"TVGuard-2.1.4.apk");
 
     INITCOMMONCONTROLSEX icc;
     icc.dwSize = sizeof(icc);
