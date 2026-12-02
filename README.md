@@ -213,13 +213,11 @@ cp macos/local.env.example macos/local.env
 
 真实 `MYSQL_URL`、`WX_SECRET`、keystore 密码不要写进仓库；云端使用云托管环境变量。
 
-敏感配置可用加密归档迁移：
+敏感配置可用独立的 macOS 原生工具管理：
 
-```bash
-/usr/bin/python3 scripts/private_config.py
-```
+[private-config-tool](https://gitee.com/david0506/private-config-tool)
 
-详见 [docs/PRIVATE-CONFIG.md](docs/PRIVATE-CONFIG.md)。
+支持导出未加密文件夹 + ZIP、导入前预览/勾选/编辑、证书按需安装。
 
 ## 从源码构建
 
