@@ -7,7 +7,7 @@
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
 - APK：`android/dist/TVGuard-2.1.3.apk`
-- SHA-256：`4e3d849f2366d6992ee1ef632c8a3aae7e93c61427ac71c2a4233b424096ceee`
+- Release APK SHA-256：`4e3d849f2366d6992ee1ef632c8a3aae7e93c61427ac71c2a4233b424096ceee`（本地重构建受签名时间戳影响，哈希可能不同）
 - 下载：[Gitee Releases](https://gitee.com/david0506/tvguard-Releases/releases/tag/v2.1.3)
 - 签名：`android/release/tvguard-release.jks`，必须保持同一签名升级。
 
