@@ -58,7 +58,7 @@ cd android
 android/dist/TVGuard-2.1.3.apk
 ```
 
-签名必须保持 `android/release/tvguard-release.jks` 不变，否则不能覆盖升级旧版本。
+签名必须保持 `android/release/tvguard-release.jks` 不变。注意应用包名已改为 `com.muyang.tvguard`，不能覆盖旧包 `com.muyang.tvguard`；需要先卸载旧版再安装。
 
 ## 换平台/换电脑
 
