@@ -7,7 +7,8 @@
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
 - APK：`android/dist/TVGuard-2.1.3.apk`
-- SHA-256：`9202392fb2a9a830c8f1244d13233e976f7bccfc026e76d07b277ec80fbbb18d`
+- SHA-256：`4e3d849f2366d6992ee1ef632c8a3aae7e93c61427ac71c2a4233b424096ceee`
+- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard-Releases/releases/tag/v2.1.3)
 - 签名：`android/release/tvguard-release.jks`，必须保持同一签名升级。
 
 ## 目录结构
@@ -32,7 +33,7 @@ docs/         架构、测试、推广文档
 - 允许时段结束自动拉起锁屏：
   - 前台服务 5 秒轮询；
   - AlarmManager 时段结束闹钟兜底，切 HDMI/信号源后仍可触发；
-  - 只对“允许时段自动进入”的会话生效，手动密码/人脸解锁不强制打断；
+  - 手动密码/人脸解锁也会按统一截止时间重新上锁：时段内到当前时段结束，时段外到下一个允许时段结束；没有未来时段则保持解锁到息屏/开机；
 - 开机/唤醒/息屏重锁，通知监听快速复活，无障碍自动恢复；
 - 防逃逸看护、悬浮窗、电池白名单。
 
