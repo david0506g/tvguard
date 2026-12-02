@@ -52,7 +52,7 @@ miniprogram/               微信小程序
 MYSQL_URL=mysql://user:password@host:3306/tvguard?charset=utf8mb4
 WX_APPID=wx...
 WX_SECRET=...
-PUBLIC_WSS_URL=wss://tv.example.com/ws
+PUBLIC_WSS_URL=wss://your-domain/ws
 MOCK_WECHAT=0
 REQUIRE_ENTITLEMENT=0
 ```

@@ -1,5 +1,6 @@
-# Copy this file to android/local.properties (git-ignored) and fill in your
-# own endpoints. The generated APK reads app/src/main/assets/remote_config.properties,
-# which build.sh creates from these values.
-remote.api_base=https://tv.example.com
-remote.ws_url=wss://tv.example.com/ws
+# REQUIRED for remote features. Copy this file to android/local.properties
+# (git-ignored) and set both values to your own service.
+# Leave them empty for a local-only build: remote is disabled and the APK
+# does not send any network requests to a default endpoint.
+remote.api_base=
+remote.ws_url=

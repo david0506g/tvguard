@@ -11,6 +11,38 @@
 - 下载：[Gitee Releases](https://gitee.com/david0506/tvguard-Releases/releases/tag/v2.1.3)
 - 签名：`android/release/tvguard-release.jks`，必须保持同一签名升级。
 
+> **本仓库只提交占位符，不包含可用的远程域名、云托管环境 ID 或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
+
+## 首次配置（必须）
+
+1. **Android 远程地址**
+   ```bash
+   cp android/local.properties.example android/local.properties
+   # 填 remote.api_base / remote.ws_url；留空则只构建本地版，远程功能关闭
+   ```
+2. **小程序云环境**
+   ```bash
+   cp miniprogram/config.example.js miniprogram/config.local.js
+   # 填 env / service（apiBase 仅在备用请求方式使用）
+   ./scripts/setup-miniprogram.sh
+   ```
+   不配置时小程序会提示「未配置云环境」，不会发起云请求。
+3. **云端**
+   ```bash
+   cp cloud/.env.example cloud/.env
+   # 填 MYSQL_URL / WX_APPID / WX_SECRET / PUBLIC_WSS_URL
+   ```
+   或在微信云托管控制台配置同名环境变量；缺少 `MYSQL_URL`/`PUBLIC_WSS_URL` 服务不会启动。
+4. **macOS 签名/公证**
+   ```bash
+   cp macos/local.env.example macos/local.env
+   # 填 SIGN_IDENTITY / NOTARY_PROFILE；app-specific password 只放钥匙串
+   ```
+5. **签名**
+   官方发布签名不在仓库中。Fork 请生成自己的 keystore，不能用来覆盖升级官方 APK。
+
+**官方 Release 里的 APK/Windows/macOS 助手内置官方服务地址，只适合官方服务；自建请用上面的本地配置重新构建。**
+
 ## 目录结构
 
 ```text
@@ -89,11 +121,12 @@ remote.ws_url=wss://你的云托管域名/ws
 
 `android/local.properties` 已被 git 忽略。`android/build.sh` 会据此生成
 `android/app/src/main/assets/remote_config.properties`（同样忽略），再打进 APK。
+**示例里的地址是空值；不配置时 APK 只启用本地功能，不会连接任何默认域名。**
 优先级：
 
 1. `android/local.properties`
 2. 已存在的 `android/app/src/main/assets/remote_config.properties`
-3. `remote_config.properties.example`（占位，远程功能不可用）
+3. `remote_config.properties.example`（空占位，远程功能关闭）
 
 **电视网络必须能解析并访问这个 HTTPS/WSS 域名。** 换域名后重新执行 `./build.sh`。
 

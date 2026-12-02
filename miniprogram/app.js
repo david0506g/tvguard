@@ -1,16 +1,24 @@
 const config = require('./config');
 const TOKEN_KEY = 'tvguard_token';
 const EXPIRY_KEY = 'tvguard_token_expires_at';
+const CLOUD_CONFIG_ERROR = '未配置云环境：请按 README 编辑 miniprogram/config.local.js，并运行 scripts/setup-miniprogram.sh';
 
 App({
   globalData: {
     token: '',
     tokenExpiresAt: 0,
+    cloudConfigured: false,
     env: config.env,
     service: config.service
   },
 
   onLaunch() {
+    const configured = !!(String(config.env || '').trim() && String(config.service || '').trim());
+    this.globalData.cloudConfigured = configured;
+    if (!configured) {
+      this.clearAuth();
+      return;
+    }
     if (wx.cloud) {
       wx.cloud.init({ env: config.env, traceUser: true });
     }
@@ -25,6 +33,9 @@ App({
   },
 
   ensureToken() {
+    if (!this.globalData.cloudConfigured) {
+      return Promise.reject(new Error(CLOUD_CONFIG_ERROR));
+    }
     const token = this.globalData.token;
     const expiry = this.globalData.tokenExpiresAt;
     if (token && expiry > Date.now() + 60_000) {
@@ -34,6 +45,9 @@ App({
   },
 
   login(force = false) {
+    if (!this.globalData.cloudConfigured) {
+      return Promise.reject(new Error(CLOUD_CONFIG_ERROR));
+    }
     if (!force) {
       const token = this.globalData.token;
       const expiry = this.globalData.tokenExpiresAt;
@@ -52,6 +66,10 @@ App({
 
   _requestLogin() {
     return new Promise((resolve, reject) => {
+      if (!this.globalData.cloudConfigured || !wx.cloud) {
+        reject(new Error(CLOUD_CONFIG_ERROR));
+        return;
+      }
       // X-WX-OPENID is injected by WeChat Cloud Run; no wx.login code is needed.
       wx.cloud.callContainer({
         config: { env: config.env },

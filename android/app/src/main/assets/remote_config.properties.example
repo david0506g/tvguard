@@ -1,4 +1,5 @@
-# Copy to remote_config.properties for a manual build, or let build.sh generate
-# the real file from android/local.properties. The real file is git-ignored.
-api_base=https://tv.example.com
-ws_url=wss://tv.example.com/ws
+# Fallback used only when android/local.properties is absent.
+# Empty values disable remote features; the app stays fully local.
+# Set both values for a remote-capable build.
+api_base=
+ws_url=
