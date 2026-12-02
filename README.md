@@ -217,7 +217,7 @@ cp macos/local.env.example macos/local.env
 
 [private-config-tool](https://gitee.com/david0506/private-config-tool)
 
-支持导出未加密文件夹 + ZIP、导入前预览/勾选/编辑、证书按需安装。
+支持导出未加密 ZIP 配置包、导入前预览/勾选/编辑、证书按需安装。
 
 ## 从源码构建
 
