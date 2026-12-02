@@ -101,7 +101,7 @@ mkdir -p "$DMGROOT"
 ditto "$APP" "$DMGROOT/TVGuardInstaller.app"
 ln -s /Applications "$DMGROOT/Applications"
 rm -f "$DMG"
-hdiutil create -quiet -volname "TVGuard 安装助手" -srcfolder "$DMGROOT" \
+hdiutil create -quiet -volname "护苗屏锁安装助手" -srcfolder "$DMGROOT" \
   -ov -format UDZO "$DMG"
 if [[ -n "$SIGN_IDENTITY" ]]; then
   codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"

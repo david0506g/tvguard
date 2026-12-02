@@ -67,7 +67,7 @@ final class InstallerModel: ObservableObject {
     private func performInstall(target: String, options: InstallOptions, localAPK: URL?) {
         guard adbURL != nil else { fail("内置 adb 缺失，请重新下载完整安装包。"); return }
 
-        appendLog("TVGuard 安装助手")
+        appendLog("护苗屏锁安装助手")
         appendLog("目标电视：\(target)")
         appendLog("")
 
@@ -151,7 +151,7 @@ final class InstallerModel: ObservableObject {
 
         appendLog("")
         appendLog("安装与基础授权完成。")
-        appendLog("请在电视上打开「电视守护 / 护苗屏锁」，设置 6 位密码。")
+        appendLog("请在电视上打开「护苗屏锁 / 护苗屏锁」，设置 6 位密码。")
         appendLog("再打开小程序「护苗屏锁」扫码绑定电视。")
         finish(status: "完成")
     }

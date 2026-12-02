@@ -146,7 +146,7 @@ public final class SetupActivity extends Activity implements PinPadView.Listener
         eyebrow.setLetterSpacing(0.18f);
         card.addView(eyebrow);
 
-        TextView title = Ui.text(this, "电视守护已就绪", 38, Ui.TEXT, true);
+        TextView title = Ui.text(this, "护苗屏锁已就绪", 38, Ui.TEXT, true);
         title.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
         card.addView(title);
 
@@ -165,7 +165,7 @@ public final class SetupActivity extends Activity implements PinPadView.Listener
         checklist.addView(checkLine("云端策略", "可在设置中配置签名地址", false));
 
         TextView warning = Ui.text(this,
-                "建议随后在设置中开启“防逃逸看护 / 悬浮窗 / 电池白名单”，并在系统自启动管理中允许电视守护。",
+                "建议随后在设置中开启“防逃逸看护 / 悬浮窗 / 电池白名单”，并在系统自启动管理中允许护苗屏锁。",
                 14, 0xffe8c78f, false);
         warning.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 18));
         card.addView(warning);

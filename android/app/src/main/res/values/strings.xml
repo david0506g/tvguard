@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">电视守护</string>
-    <string name="settings_title">电视守护 · 设置</string>
-    <string name="accessibility_label">电视守护 · 防逃逸看护</string>
-    <string name="revival_label">电视守护 · 快速复活</string>
+    <string name="app_name">护苗屏锁</string>
+    <string name="settings_title">护苗屏锁 · 设置</string>
+    <string name="accessibility_label">护苗屏锁 · 防逃逸看护</string>
+    <string name="revival_label">护苗屏锁 · 快速复活</string>
     <string name="accessibility_description">开启后，当电视处于锁定状态而其他界面试图覆盖锁屏时，会自动把锁屏拉回前台。仅用于保持电视锁屏，不读取任何输入内容。</string>
-    <string name="notification_channel_name">电视守护</string>
+    <string name="notification_channel_name">护苗屏锁</string>
     <string name="notification_channel_description">保持开机锁和策略同步</string>
-    <string name="notification_title">电视守护正在运行</string>
+    <string name="notification_title">护苗屏锁正在运行</string>
     <string name="notification_text">锁屏已启用，点击返回锁屏</string>
 </resources>

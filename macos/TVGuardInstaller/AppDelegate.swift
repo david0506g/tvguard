@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = "TVGuard 安装助手"
+        window.title = "护苗屏锁安装助手"
         window.contentView = hosting
         window.contentMinSize = NSSize(width: 720, height: 560)
         window.setContentSize(NSSize(width: 820, height: 620))
@@ -35,15 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appItem = NSMenuItem()
         mainMenu.addItem(appItem)
-        let appMenu = NSMenu(title: "TVGuard 安装助手")
+        let appMenu = NSMenu(title: "护苗屏锁安装助手")
         appMenu.addItem(
-            withTitle: "关于 TVGuard 安装助手",
+            withTitle: "关于 护苗屏锁安装助手",
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: ""
         )
         appMenu.addItem(.separator())
         appMenu.addItem(
-            withTitle: "退出 TVGuard 安装助手",
+            withTitle: "退出 护苗屏锁安装助手",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )

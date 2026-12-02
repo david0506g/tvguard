@@ -321,7 +321,7 @@ public final class FaceActivity extends Activity {
         }
         if (!hasCameraPermission()) {
             if (permissionDenied) {
-                overlay.showFailure("未授予相机权限。请在系统设置中允许电视守护使用摄像头。", false);
+                overlay.showFailure("未授予相机权限。请在系统设置中允许护苗屏锁使用摄像头。", false);
                 overlay.setHint("返回键返回");
                 return;
             }
@@ -354,7 +354,7 @@ public final class FaceActivity extends Activity {
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         permissionDenied = !granted;
         if (!granted) {
-            lastError = "未授予相机权限。请在系统设置中允许电视守护使用摄像头。";
+            lastError = "未授予相机权限。请在系统设置中允许护苗屏锁使用摄像头。";
             overlay.showFailure(lastError, false);
             overlay.setHint("返回键返回");
             return;

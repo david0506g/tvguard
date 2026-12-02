@@ -378,7 +378,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         LinearLayout header = Ui.horizontal(this);
         header.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 20));
         LinearLayout left = Ui.vertical(this);
-        TextView title = Ui.text(this, "电视守护", 34, Ui.TEXT, true);
+        TextView title = Ui.text(this, "护苗屏锁", 34, Ui.TEXT, true);
         left.addView(title);
         TextView sub = Ui.text(this, "开机锁 · 策略设置", 15, Ui.GOLD, false);
         sub.setLetterSpacing(0.08f);
@@ -991,7 +991,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
                 card.addView(qrView, qrLp);
                 remoteFocus = qrView;
                 card.addView(Ui.hint(this,
-                        "打开微信小程序「电视守护」→ 扫码绑定，扫描上面的二维码。"
+                        "打开微信小程序「护苗屏锁」→ 扫码绑定，扫描上面的二维码。"
                                 + "也可以手动输入下方绑定码。"));
             }
             TextView codeView = Ui.text(this, code, 34, Ui.GOLD, true);
@@ -1000,7 +1000,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
             codeView.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 10));
             card.addView(codeView);
             card.addView(Ui.label(this,
-                    "在微信小程序「电视守护」中输入这个绑定码。绑定码 10 分钟内有效，只能使用一次。"));
+                    "在微信小程序「护苗屏锁」中输入这个绑定码。绑定码 10 分钟内有效，只能使用一次。"));
             startRemotePolling();
         } else {
             card.addView(Ui.hint(this, "尚未生成绑定码。点击下面的按钮，电视会向云托管申请一次性绑定码。"));
@@ -1148,7 +1148,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         String version = appVersion();
         String strategies = policy.strategyOrder.toString();
         card.addView(Ui.label(this,
-                "电视守护 " + version + " · 策略 schema 1 · 密码 + 允许时段\n"
+                "护苗屏锁 " + version + " · 策略 schema 1 · 密码 + 允许时段\n"
                         + "设备：" + Store.buildInfo() + "\n"
                         + "已识别策略顺序：" + strategies + "（face 为预留槽位，当前跳过）\n"
                         + "本地数据仅保存在电视上；云端同步使用 HTTPS 与可选 HMAC 校验。"));

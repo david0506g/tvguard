@@ -10,7 +10,7 @@
 #include <wchar.h>
 #include <string.h>
 
-#define APP_TITLE L"TVGuard 安装助手"
+#define APP_TITLE L"护苗屏锁安装助手"
 #define ID_IP 1001
 #define ID_PORT 1002
 #define ID_INSTALL 1003
@@ -594,7 +594,7 @@ static DWORD WINAPI install_thread(LPVOID param) {
 
     post_log(L"");
     post_log(L"安装与授权完成。");
-    post_log(L"请在电视上打开「护苗屏锁 / 电视守护」，设置密码并检查所需权限。");
+    post_log(L"请在电视上打开「护苗屏锁 / 护苗屏锁」，设置密码并检查所需权限。");
     post_status(5);
     free(task);
     return 0;
@@ -627,9 +627,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, FIXED_PITCH, L"Consolas");
 
-        g_title = make_static(hwnd, L"TVGuard 安装助手", 98, 22, 540, 42, SS_LEFT);
+        g_title = make_static(hwnd, L"护苗屏锁安装助手", 98, 22, 540, 42, SS_LEFT);
         g_subtitle = make_static(hwnd, L"安装助手 v1.1 · 在线更新 / 本地 APK / 可选权限", 100, 66, 540, 22, SS_LEFT);
-        g_version = make_static(hwnd, L"TVGuard 2.1.4", 680, 32, 170, 22, SS_RIGHT);
+        g_version = make_static(hwnd, L"护苗屏锁 2.1.4", 680, 32, 170, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 130, 720, 24, SS_LEFT);
         g_help = make_static(hwnd,

@@ -451,7 +451,7 @@ public final class LockView extends View {
         canvas.drawCircle(126, 101, 33, paint);
         drawLockGlyph(canvas, 126, 101, 0xffe9b96b, 0.9f);
 
-        drawText(canvas, "电视守护", 180, 94, 30, 0xfff4f7fb, bold, Paint.Align.LEFT);
+        drawText(canvas, "护苗屏锁", 180, 94, 30, 0xfff4f7fb, bold, Paint.Align.LEFT);
         drawSpacedText(canvas, "FAMILY TV GUARD", 181, 124, 13, 0xff8fa4ba, medium, 2.2f, Paint.Align.LEFT);
 
         Calendar cal = Calendar.getInstance();

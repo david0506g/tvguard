@@ -165,7 +165,7 @@ public final class FaceOverlayView extends View {
         stroke.setColor(0xffe9b96b);
         canvas.drawCircle(126, 90, 30, stroke);
         drawLock(canvas, 126, 90);
-        text(canvas, "电视守护", 176, 83, 28, 0xfff4f7fb, bold, Paint.Align.LEFT, 0);
+        text(canvas, "护苗屏锁", 176, 83, 28, 0xfff4f7fb, bold, Paint.Align.LEFT, 0);
         text(canvas, "LOCAL FACE ACCESS", 177, 113, 12, 0xff8fa4ba, medium,
                 Paint.Align.LEFT, 2.2f);
 

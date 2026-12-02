@@ -169,7 +169,7 @@ public final class GuardService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        startAsForeground("电视守护正在运行", "锁屏守护已启用");
+        startAsForeground("护苗屏锁正在运行", "锁屏守护已启用");
         App.setGuardServiceAlive(true);
         if (Store.isProvisioned(this)) {
             Store.writeGuardHeartbeat(this);
@@ -218,7 +218,7 @@ public final class GuardService extends Service {
             return START_NOT_STICKY;
         }
         if (!foregroundStarted) {
-            startAsForeground("电视守护正在运行", "锁屏守护已启用");
+            startAsForeground("护苗屏锁正在运行", "锁屏守护已启用");
         }
         if (Store.isProvisioned(this)) {
             Store.writeGuardHeartbeat(this);
@@ -654,7 +654,7 @@ public final class GuardService extends Service {
             return;
         }
         boolean locked = Store.isLocked(this);
-        String title = locked ? "电视守护 · 锁屏已启用" : "电视守护 · 守护待命";
+        String title = locked ? "护苗屏锁 · 锁屏已启用" : "护苗屏锁 · 守护待命";
         String text = locked ? "点击返回锁屏。遥控器操作将由锁屏接管。"
                 : (Store.isRelockOnScreenOff(GuardService.this) ? "已解除。下次开机或唤醒电视时会重新锁定。"
                 : "已解除。下次开机时会重新锁定。");

@@ -328,7 +328,7 @@ public final class PinPadView extends View {
         fill.setColor(0xffe9b96b);
         canvas.drawCircle(cx, cy + 5, 2.6f, fill);
         canvas.drawRect(cx - 1.3f, cy + 5, cx + 1.3f, cy + 11, fill);
-        text(canvas, "电视守护", 960, 202, 25, 0xffe9b96b, medium, Paint.Align.CENTER);
+        text(canvas, "护苗屏锁", 960, 202, 25, 0xffe9b96b, medium, Paint.Align.CENTER);
         text(canvas, "FAMILY TV GUARD", 960, 230, 12, 0xff788da3, medium, Paint.Align.CENTER, 2.4f);
 
         text(canvas, title, 960, titleY, 40, 0xfff4f7fb, bold, Paint.Align.CENTER);

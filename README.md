@@ -1,4 +1,4 @@
-# 电视守护 TV Guard 2.1.4
+# 护苗屏锁 TVGuard 2.1.4
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
@@ -8,7 +8,7 @@
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
 - APK：`android/dist/TVGuard-2.1.4.apk`
-- APK SHA-256：`51d4074f114c1dda4913999b1f45aaf18191ac43a62d1c01f51b6aa2cf7b395a`
+- APK SHA-256：`752984933d087672f77982416dfe86092b0945be55e3819d5f60108d8cda8af9`
 - 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.4)
 - 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
@@ -134,7 +134,7 @@ remote.ws_url=wss://你的云托管域名/ws
 ### 绑定流程
 
 1. 电视「设置 → 远程授权 → 生成绑定码」，会显示二维码和 6 位码；
-2. 小程序「电视守护」点「扫码绑定」扫描电视二维码，或输入 6 位码；
+2. 小程序「护苗屏锁」点「扫码绑定」扫描电视二维码，或输入 6 位码；
 3. 电视自动轮询到已绑定，建立 WSS；
 4. 小程序选择电视，点「下发授权」，选择 30 分钟、1/2/4/8 小时或自定义分钟数；
 5. 电视解锁；到期自动重新上锁。

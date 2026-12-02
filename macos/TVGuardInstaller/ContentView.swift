@@ -56,7 +56,7 @@ struct ContentView: View {
             )
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("TVGuard 安装助手")
+                Text("护苗屏锁安装助手")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(.white)
                 Text("护苗屏锁 · 通过 ADB 为小米电视安装并授权")
