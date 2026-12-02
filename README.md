@@ -4,13 +4,13 @@
 
 - 包名：`com.muyang.tvguard`
 - 版本：`2.1.3 (17)`
-- **注意：源码 HEAD 已把应用包名从 `com.muyang.tvguard` 改为 `com.muyang.tvguard`。已发布的 2.1.3 Release 仍是旧包，不能覆盖升级；安装新包前需要先卸载旧版，本地设置和绑定需要重新配置/生成绑定码。**
+- **注意：源码 HEAD 的应用包名已改为 `com.muyang.tvguard`。已发布的 2.1.3 Release 使用的是旧包名，不能覆盖升级；安装新包前需要先在电视上卸载旧版，本地设置和绑定需要重新配置/生成绑定码。**
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
 - APK：`android/dist/TVGuard-2.1.3.apk`
 - 已发布 Release（旧包）APK SHA-256：`4e3d849f2366d6992ee1ef632c8a3aae7e93c61427ac71c2a4233b424096ceee`；当前源码构建的新包哈希会不同
 - 下载：[Gitee Releases](https://gitee.com/david0506/tvguard-Releases/releases/tag/v2.1.3)
-- 签名：`android/release/tvguard-release.jks`。签名证书未变，但新包名 `com.muyang.tvguard` 不能直接覆盖旧包 `com.muyang.tvguard`。
+- 签名：`android/release/tvguard-release.jks`。签名证书未变，但新包名 `com.muyang.tvguard` 不能直接覆盖旧版应用。
 
 > **本仓库只提交占位符，不包含可用的远程域名、云托管环境 ID 或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
 
