@@ -27,6 +27,14 @@
 - 不支持 Android 无线调试配对码；小米电视通常直接开 5555 端口；
 - 没有电视或未开 ADB 时会提示连接失败。
 
+## 功能
+
+- 每次安装自动请求 Gitee 最新 Release，发现新版本时下载并校验 SHA-256；
+- 网络失败或已是最新时使用内置 APK；
+- 可点“选择本地 APK”直接安装本地文件；
+- 安装前可勾选通知、相机、电池/后台、悬浮窗、WRITE_SECURE_SETTINGS、通知监听、无障碍等额外权限；
+- 不勾选则只安装 APK 并启动。
+
 ## 构建
 
 需要 Xcode Command Line Tools（`swiftc`、`lipo`、`iconutil`、`codesign`）和 Developer ID Application 证书。

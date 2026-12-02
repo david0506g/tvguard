@@ -1,5 +1,16 @@
 import Foundation
 import Combine
+import CryptoKit
+
+struct InstallOptions {
+    var notifications = true
+    var camera = true
+    var battery = true
+    var overlay = true
+    var secureSettings = true
+    var notificationListener = true
+    var accessibility = true
+}
 
 /// Runs the ADB install flow against a TV on the local network.
 /// All work happens on a serial background queue; UI state is published on the main thread.
@@ -7,6 +18,8 @@ final class InstallerModel: ObservableObject {
     @Published private(set) var log: String = ""
     @Published private(set) var status: String = "等待开始"
     @Published private(set) var running: Bool = false
+    @Published private(set) var latestMessage: String = "安装时检查最新版"
+    @Published private(set) var checkingLatest: Bool = false
 
     private let queue = DispatchQueue(label: "com.muyang.tvguard.installer", qos: .userInitiated)
     private let lock = NSLock()
@@ -19,7 +32,7 @@ final class InstallerModel: ObservableObject {
 
     // MARK: - Public actions
 
-    func start(host: String, port: String) {
+    func start(host: String, port: String, options: InstallOptions = InstallOptions(), localAPK: URL? = nil) {
         guard !running else { return }
         guard let target = Self.makeTarget(host: host, port: port) else {
             status = "IP / 端口格式不正确"
@@ -30,7 +43,7 @@ final class InstallerModel: ObservableObject {
         status = "准备中"
         running = true
         queue.async { [weak self] in
-            self?.performInstall(target: target)
+            self?.performInstall(target: target, options: options, localAPK: localAPK)
         }
     }
 
@@ -51,9 +64,8 @@ final class InstallerModel: ObservableObject {
 
     // MARK: - Install flow
 
-    private func performInstall(target: String) {
+    private func performInstall(target: String, options: InstallOptions, localAPK: URL?) {
         guard adbURL != nil else { fail("内置 adb 缺失，请重新下载完整安装包。"); return }
-        guard apkURL != nil else { fail("内置 APK 缺失，请重新下载完整安装包。"); return }
 
         appendLog("TVGuard 安装助手")
         appendLog("目标电视：\(target)")
@@ -102,10 +114,12 @@ final class InstallerModel: ObservableObject {
         }
         if isCancelled { return }
 
-        setStatus("安装 APK")
+        setStatus("准备安装包")
         appendLog("")
+        guard let apk = resolveAPK(localAPK: localAPK) else { fail("没有可用的 APK。"); return }
+        appendLog("安装包：\(apk.lastPathComponent)")
+        setStatus("安装 APK")
         appendLog("电视已连接，开始安装 TVGuard…")
-        guard let apk = apkURL else { fail("内置 APK 缺失。"); return }
         result = runADB(["-s", target, "install", "-r", "-g", apk.path], timeout: 300)
         logOutput(result.output)
         if result.code != 0 || result.output.contains("Failure") || result.output.lowercased().contains("failed") {
@@ -114,19 +128,26 @@ final class InstallerModel: ObservableObject {
         }
         if isCancelled { return }
 
-        setStatus("授予基础权限")
-        grantBasePermissions(target: target)
+        setStatus("授予额外权限")
+        grantBasePermissions(target: target, options: options)
         if isCancelled { return }
 
-        setStatus("启用快速复活")
-        configureNotificationListener(target: target)
-        configureAccessibility(target: target)
+        if options.notificationListener {
+            setStatus("启用快速复活")
+            configureNotificationListener(target: target)
+        }
+        if options.accessibility {
+            setStatus("启用防逃逸看护")
+            configureAccessibility(target: target)
+        }
         if isCancelled { return }
 
         setStatus("启动电视端")
         result = runADB(["-s", target, "shell", "am", "start", "-n", "\(packageName)/.MainActivity"], timeout: 30)
         logOutput(result.output)
-        verifyWriteSecureSettings(target: target)
+        if options.secureSettings {
+            verifyWriteSecureSettings(target: target)
+        }
 
         appendLog("")
         appendLog("安装与基础授权完成。")
@@ -135,29 +156,44 @@ final class InstallerModel: ObservableObject {
         finish(status: "完成")
     }
 
-    private func grantBasePermissions(target: String) {
-        let commands: [[String]] = [
-            ["shell", "appops", "set", packageName, "SYSTEM_ALERT_WINDOW", "allow"],
-            ["shell", "pm", "grant", packageName, "android.permission.POST_NOTIFICATIONS"],
-            ["shell", "pm", "grant", packageName, "android.permission.CAMERA"],
-            ["shell", "pm", "grant", packageName, "android.permission.WRITE_SECURE_SETTINGS"],
-            ["shell", "appops", "set", packageName, "ACCESS_RESTRICTED_SETTINGS", "allow"],
-            ["shell", "dumpsys", "deviceidle", "whitelist", "+\(packageName)"],
-            ["shell", "am", "set-standby-bucket", packageName, "active"],
-            ["shell", "cmd", "appops", "set", packageName, "START_FOREGROUND", "allow"],
-            ["shell", "cmd", "appops", "set", packageName, "RUN_IN_BACKGROUND", "allow"],
-            ["shell", "appops", "set", packageName, "APP_AUTO_START", "allow"],
-            ["shell", "appops", "set", packageName, "APP_ASSOC_START", "allow"],
-            ["shell", "appops", "set", packageName, "AUTO_START", "allow"],
-            ["shell", "appops", "set", packageName, "ASSOC_START", "allow"]
-        ]
+    private func grantBasePermissions(target: String, options: InstallOptions) {
+        var commands: [[String]] = []
+        if options.notifications {
+            commands.append(["shell", "pm", "grant", packageName, "android.permission.POST_NOTIFICATIONS"])
+        }
+        if options.camera {
+            commands.append(["shell", "pm", "grant", packageName, "android.permission.CAMERA"])
+        }
+        if options.secureSettings {
+            commands.append(["shell", "pm", "grant", packageName, "android.permission.WRITE_SECURE_SETTINGS"])
+        }
+        if options.overlay {
+            commands.append(["shell", "appops", "set", packageName, "SYSTEM_ALERT_WINDOW", "allow"])
+            commands.append(["shell", "appops", "set", packageName, "ACCESS_RESTRICTED_SETTINGS", "allow"])
+        }
+        if options.battery {
+            commands.append(contentsOf: [
+                ["shell", "dumpsys", "deviceidle", "whitelist", "+\(packageName)"],
+                ["shell", "am", "set-standby-bucket", packageName, "active"],
+                ["shell", "cmd", "appops", "set", packageName, "START_FOREGROUND", "allow"],
+                ["shell", "cmd", "appops", "set", packageName, "RUN_IN_BACKGROUND", "allow"],
+                ["shell", "appops", "set", packageName, "APP_AUTO_START", "allow"],
+                ["shell", "appops", "set", packageName, "APP_ASSOC_START", "allow"],
+                ["shell", "appops", "set", packageName, "AUTO_START", "allow"],
+                ["shell", "appops", "set", packageName, "ASSOC_START", "allow"]
+            ])
+        }
+        if commands.isEmpty {
+            appendLog("未勾选额外权限，跳过授权。")
+            return
+        }
         var ignored = 0
         for command in commands {
             if isCancelled { return }
             let result = runADB(["-s", target] + command, timeout: 30)
             if result.code != 0 { ignored += 1 }
         }
-        appendLog(ignored == 0 ? "基础权限已授予。" : "基础权限已授予（\(ignored) 项被系统忽略）。")
+        appendLog(ignored == 0 ? "额外权限已授予。" : "额外权限已授予（\(ignored) 项被系统忽略）。")
     }
 
     private func configureNotificationListener(target: String) {
@@ -201,6 +237,157 @@ final class InstallerModel: ObservableObject {
         } else {
             appendLog("提示：WRITE_SECURE_SETTINGS 未确认，无障碍被系统杀掉后可能无法自动恢复。")
         }
+    }
+
+    // MARK: - Latest release
+
+    private struct LatestRelease {
+        let version: String
+        let apkURL: URL
+        let shaURL: URL?
+    }
+
+    private var bundledVersion: String {
+        guard let name = apkURL?.lastPathComponent else { return "2.1.4" }
+        let prefix = "TVGuard-"
+        if name.hasPrefix(prefix) && name.hasSuffix(".apk") {
+            return String(name.dropFirst(prefix.count).dropLast(4))
+        }
+        return "2.1.4"
+    }
+
+    func refreshLatest() {
+        if checkingLatest { return }
+        checkingLatest = true
+        latestMessage = "检查最新版…"
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self else { return }
+            let info = self.fetchLatest()
+            DispatchQueue.main.async {
+                self.checkingLatest = false
+                guard let info else {
+                    self.latestMessage = "网络不可用，将使用内置 \(self.bundledVersion)"
+                    return
+                }
+                if self.versionGreater(info.version, than: self.bundledVersion) {
+                    self.latestMessage = "发现 \(info.version)，安装时自动下载"
+                } else {
+                    self.latestMessage = "已是最新 \(self.bundledVersion)"
+                }
+            }
+        }
+    }
+
+    private func resolveAPK(localAPK: URL?) -> URL? {
+        if let localAPK {
+            guard FileManager.default.fileExists(atPath: localAPK.path) else {
+                appendLog("本地 APK 不存在：\(localAPK.path)")
+                return nil
+            }
+            appendLog("使用本地 APK。")
+            return localAPK
+        }
+        appendLog("检查 Gitee 最新版本…")
+        guard let info = fetchLatest() else {
+            appendLog("检查最新版失败，使用内置 \(bundledVersion)。")
+            return apkURL
+        }
+        appendLog("最新版本：\(info.version)")
+        if !versionGreater(info.version, than: bundledVersion) {
+            appendLog("内置 APK 已是最新。")
+            return apkURL
+        }
+        if let downloaded = download(info) {
+            appendLog("已下载并校验 \(info.version)。")
+            return downloaded
+        }
+        appendLog("下载失败，回退到内置 \(bundledVersion)。")
+        return apkURL
+    }
+
+    private func fetchLatest() -> LatestRelease? {
+        guard let url = URL(string: "https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=10") else {
+            return nil
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        let semaphore = DispatchSemaphore(value: 0)
+        var result: LatestRelease?
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            defer { semaphore.signal() }
+            guard let data,
+                  let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
+            for release in list {
+                if (release["prerelease"] as? Bool) == true { continue }
+                guard let tag = release["tag_name"] as? String else { continue }
+                let assets = release["assets"] as? [[String: Any]] ?? []
+                guard let apk = assets.first(where: { ($0["name"] as? String)?.hasSuffix(".apk") == true }),
+                      let apkString = apk["browser_download_url"] as? String,
+                      let apkURL = URL(string: apkString) else { continue }
+                let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+                let sha = assets.first(where: { ($0["name"] as? String)?.hasSuffix(".sha256") == true })
+                let shaURL = (sha?["browser_download_url"] as? String).flatMap(URL.init(string:))
+                result = LatestRelease(version: version, apkURL: apkURL, shaURL: shaURL)
+                break
+            }
+        }.resume()
+        _ = semaphore.wait(timeout: .now() + 20)
+        return result
+    }
+
+    private func download(_ info: LatestRelease) -> URL? {
+        let fm = FileManager.default
+        guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        let dir = caches.appendingPathComponent("TVGuard", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let target = dir.appendingPathComponent("TVGuard-\(info.version).apk")
+        if fm.fileExists(atPath: target.path) {
+            if let expected = expectedSHA(info.shaURL), (try? verifySHA(target, expected: expected)) == true {
+                return target
+            }
+            try? fm.removeItem(at: target)
+        }
+        setStatus("下载最新 APK")
+        appendLog("正在下载 \(info.version)…")
+        guard let data = try? Data(contentsOf: info.apkURL),
+              let expected = expectedSHA(info.shaURL),
+              sha256Hex(data) == expected else {
+            return nil
+        }
+        do {
+            try data.write(to: target, options: .atomic)
+            return target
+        } catch {
+            appendLog("写入 APK 失败：\(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    private func expectedSHA(_ url: URL?) -> String? {
+        guard let url,
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return text.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "\r" || $0 == "\n" })
+            .first.map { $0.lowercased() }
+    }
+
+    private func verifySHA(_ url: URL, expected: String) throws -> Bool {
+        guard let data = try? Data(contentsOf: url) else { return false }
+        return sha256Hex(data) == expected
+    }
+
+    private func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func versionGreater(_ lhs: String, than rhs: String) -> Bool {
+        let a = lhs.split(separator: ".").map { Int($0) ?? 0 }
+        let b = rhs.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(a.count, b.count) {
+            let x = i < a.count ? a[i] : 0
+            let y = i < b.count ? b[i] : 0
+            if x != y { return x > y }
+        }
+        return false
     }
 
     // MARK: - ADB helpers

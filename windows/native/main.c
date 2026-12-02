@@ -3,10 +3,12 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <commctrl.h>
+#include <commdlg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
 #include <wchar.h>
+#include <string.h>
 
 #define APP_TITLE L"TVGuard 安装助手"
 #define ID_IP 1001
@@ -14,14 +16,24 @@
 #define ID_INSTALL 1003
 #define ID_LOG 1004
 #define ID_STATUS 1005
+#define ID_PICK_APK 1006
+#define ID_OPT_NOTIFY 1101
+#define ID_OPT_CAMERA 1102
+#define ID_OPT_BATTERY 1103
+#define ID_OPT_OVERLAY 1104
+#define ID_OPT_SECURE 1105
+#define ID_OPT_LISTENER 1106
+#define ID_OPT_ACCESS 1107
 #define WM_APP_LOG (WM_APP + 11)
 #define WM_APP_STATUS (WM_APP + 12)
 #define WM_APP_DONE (WM_APP + 13)
 
 static HINSTANCE g_instance;
 static HWND g_hwnd, g_ip, g_port, g_install, g_log, g_status;
-static HWND g_title, g_subtitle, g_version, g_section1, g_section2, g_section3;
+static HWND g_title, g_subtitle, g_version, g_section1, g_section2, g_section3, g_section4;
 static HWND g_help, g_footer, g_ip_label, g_port_label, g_log_label;
+static HWND g_pick_apk, g_apk_label, g_latest_label;
+static HWND g_opt_notify, g_opt_camera, g_opt_battery, g_opt_overlay, g_opt_secure, g_opt_listener, g_opt_access;
 static HFONT g_font, g_title_font, g_section_font, g_small_font, g_log_font;
 static HBRUSH g_bg_brush, g_card_brush, g_edit_brush;
 static COLORREF g_status_color = RGB(142, 163, 184);
@@ -73,6 +85,17 @@ static void draw_logo(HDC dc) {
 static wchar_t g_runtime_dir[MAX_PATH];
 static wchar_t g_adb_path[MAX_PATH];
 static wchar_t g_apk_path[MAX_PATH];
+static wchar_t g_selected_apk[MAX_PATH];
+static wchar_t g_temp_dir[MAX_PATH];
+static wchar_t g_ps_check[MAX_PATH];
+static wchar_t g_ps_download[MAX_PATH];
+static const wchar_t *g_bundled_version = L"2.1.4";
+
+typedef struct {
+    wchar_t target[320];
+    wchar_t local_apk[MAX_PATH];
+    BOOL notify, camera, battery, overlay, secure, listener, access;
+} InstallTask;
 
 static void post_log(const wchar_t *fmt, ...) {
     wchar_t buffer[4096];
@@ -206,26 +229,238 @@ static BOOL device_ready(const wchar_t *devices, const wchar_t *target, BOOL *un
     return ready;
 }
 
+
+static const char *PS_CHECK =
+    "$ErrorActionPreference='Stop'\r\n"
+    "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\r\n"
+    "$r=(Invoke-WebRequest -UseBasicParsing -Uri 'https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=10').Content | ConvertFrom-Json\r\n"
+    "$rel=$r | Where-Object { -not $_.prerelease } | Select-Object -First 1\r\n"
+    "if (-not $rel) { exit 1 }\r\n"
+    "$apk=$rel.assets | Where-Object { $_.name -like '*.apk' } | Select-Object -First 1\r\n"
+    "$sha=$rel.assets | Where-Object { $_.name -like '*.sha256' } | Select-Object -First 1\r\n"
+    "if (-not $apk -or -not $sha) { exit 2 }\r\n"
+    "Write-Output ($rel.tag_name + '|' + $apk.browser_download_url + '|' + $sha.browser_download_url)\r\n";
+
+static const char *PS_DOWNLOAD =
+    "param([string]$ApkUrl,[string]$ShaUrl,[string]$OutFile)\r\n"
+    "$ErrorActionPreference='Stop'\r\n"
+    "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\r\n"
+    "Invoke-WebRequest -UseBasicParsing -Uri $ApkUrl -OutFile $OutFile\r\n"
+    "$sha=(Invoke-WebRequest -UseBasicParsing -Uri $ShaUrl).Content\r\n"
+    "$expected=($sha -split '\\s+')[0].ToLower()\r\n"
+    "$actual=(Get-FileHash -Algorithm SHA256 -Path $OutFile).Hash.ToLower()\r\n"
+    "if ($actual -ne $expected) { Remove-Item $OutFile; exit 2 }\r\n";
+
+static BOOL write_ascii_file(const wchar_t *path, const char *content) {
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return FALSE;
+    DWORD written = 0;
+    BOOL ok = WriteFile(f, content, (DWORD)strlen(content), &written, NULL);
+    CloseHandle(f);
+    return ok && written == (DWORD)strlen(content);
+}
+
+static BOOL prepare_scripts(void) {
+    wchar_t temp[MAX_PATH];
+    DWORD n = GetTempPathW(MAX_PATH, temp);
+    if (!n || n >= MAX_PATH) return FALSE;
+    join_path(g_temp_dir, MAX_PATH, temp, L"TVGuard");
+    CreateDirectoryW(g_temp_dir, NULL);
+    join_path(g_ps_check, MAX_PATH, g_temp_dir, L"check-latest.ps1");
+    join_path(g_ps_download, MAX_PATH, g_temp_dir, L"download-apk.ps1");
+    return write_ascii_file(g_ps_check, PS_CHECK) && write_ascii_file(g_ps_download, PS_DOWNLOAD);
+}
+
+static int run_process_capture(const wchar_t *cmdline, const wchar_t *cwd,
+                               wchar_t *output, size_t cap) {
+    if (output && cap) output[0] = L'\0';
+    SECURITY_ATTRIBUTES sa;
+    ZeroMemory(&sa, sizeof(sa));
+    sa.nLength = sizeof(sa);
+    sa.bInheritHandle = TRUE;
+    HANDLE read_pipe = NULL, write_pipe = NULL;
+    if (!CreatePipe(&read_pipe, &write_pipe, &sa, 0)) return -1;
+    SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
+
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = write_pipe;
+    si.hStdError = write_pipe;
+    si.hStdInput = NULL;
+    ZeroMemory(&pi, sizeof(pi));
+
+    wchar_t *copy = _wcsdup(cmdline);
+    BOOL ok = CreateProcessW(NULL, copy, NULL, NULL, TRUE,
+        CREATE_NO_WINDOW, NULL, cwd, &si, &pi);
+    free(copy);
+    CloseHandle(write_pipe);
+    if (!ok) {
+        CloseHandle(read_pipe);
+        return -1;
+    }
+
+    DWORD total = 0;
+    char chunk[4096];
+    DWORD read = 0;
+    while (ReadFile(read_pipe, chunk, sizeof(chunk) - 1, &read, NULL) && read > 0) {
+        chunk[read] = 0;
+        int wide_len = MultiByteToWideChar(CP_UTF8, 0, chunk, (int)read, NULL, 0);
+        if (wide_len > 0 && total + wide_len < cap) {
+            MultiByteToWideChar(CP_UTF8, 0, chunk, (int)read,
+                output + total, (int)(cap - total - 1));
+            total += wide_len;
+            output[total] = L'\0';
+        }
+    }
+    WaitForSingleObject(pi.hProcess, 300000);
+    DWORD exit_code = 1;
+    GetExitCodeProcess(pi.hProcess, &exit_code);
+    CloseHandle(read_pipe);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return (int)exit_code;
+}
+
+static int run_powershell(const wchar_t *script, const wchar_t *args,
+                          wchar_t *output, size_t cap) {
+    wchar_t ps[MAX_PATH];
+    wchar_t cmd[32768];
+    wchar_t root[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"SystemRoot", root, MAX_PATH);
+    if (n && n < MAX_PATH) {
+        _snwprintf(ps, MAX_PATH, L"%s\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", root);
+        ps[MAX_PATH - 1] = L'\0';
+    } else {
+        wcscpy(ps, L"powershell.exe");
+    }
+    _snwprintf(cmd, 32768, L"\"%s\" -NoProfile -ExecutionPolicy Bypass -File \"%s\" %s",
+        ps, script, args ? args : L"");
+    cmd[32767] = L'\0';
+    return run_process_capture(cmd, NULL, output, cap);
+}
+
+static int version_compare(const wchar_t *a, const wchar_t *b) {
+    const wchar_t *pa = a;
+    const wchar_t *pb = b;
+    if (pa && (*pa == L'v' || *pa == L'V')) pa++;
+    if (pb && (*pb == L'v' || *pb == L'V')) pb++;
+    for (int i = 0; i < 8; ++i) {
+        wchar_t *ea = NULL;
+        wchar_t *eb = NULL;
+        long va = pa ? wcstol(pa, &ea, 10) : 0;
+        long vb = pb ? wcstol(pb, &eb, 10) : 0;
+        if (va != vb) return va > vb ? 1 : -1;
+        pa = (ea && *ea == L'.') ? ea + 1 : NULL;
+        pb = (eb && *eb == L'.') ? eb + 1 : NULL;
+    }
+    return 0;
+}
+
+static void pick_apk(HWND hwnd) {
+    OPENFILENAMEW ofn;
+    wchar_t file[MAX_PATH];
+    file[0] = 0;
+    ZeroMemory(&ofn, sizeof(ofn));
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = hwnd;
+    ofn.lpstrFilter = L"Android APK (*.apk)\0*.apk\0All files (*.*)\0*.*\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"选择 TVGuard APK";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    if (!GetOpenFileNameW(&ofn)) return;
+    wcscpy(g_selected_apk, file);
+    const wchar_t *name = wcsrchr(file, L'\\');
+    name = name ? name + 1 : file;
+    wchar_t label[MAX_PATH + 32];
+    _snwprintf(label, MAX_PATH + 32, L"本地：%s", name);
+    label[MAX_PATH + 31] = L'\0';
+    SetWindowTextW(g_apk_label, label);
+}
+
+static BOOL resolve_latest_apk(wchar_t *out, size_t cap) {
+    wcscpy(out, g_apk_path);
+    if (!g_ps_check[0] && !prepare_scripts()) {
+        post_log(L"无法准备在线更新脚本，使用内置 APK。");
+        return TRUE;
+    }
+    post_log(L"检查 Gitee 最新版本…");
+    wchar_t output[8192];
+    int code = run_powershell(g_ps_check, L"", output, 8192);
+    if (code != 0 || !output[0]) {
+        post_log(L"检查最新版失败，使用内置 APK。");
+        return TRUE;
+    }
+    wchar_t *line_end = wcspbrk(output, L"\r\n");
+    if (line_end) *line_end = L'\0';
+    wchar_t *bar1 = wcschr(output, L'|');
+    if (!bar1) { post_log(L"最新版返回格式异常，使用内置 APK。"); return TRUE; }
+    *bar1 = L'\0';
+    wchar_t *bar2 = wcschr(bar1 + 1, L'|');
+    if (!bar2) { post_log(L"最新版缺少校验文件，使用内置 APK。"); return TRUE; }
+    *bar2 = L'\0';
+    wchar_t *tag = output;
+    wchar_t *apk_url = bar1 + 1;
+    wchar_t *sha_url = bar2 + 1;
+    post_log(L"最新版本：%s", tag);
+    if (version_compare(tag, g_bundled_version) <= 0) {
+        post_log(L"内置 APK 已是最新。");
+        return TRUE;
+    }
+    if (!g_ps_download[0] && !prepare_scripts()) {
+        post_log(L"无法准备下载脚本，使用内置 APK。");
+        return TRUE;
+    }
+    wchar_t dest[MAX_PATH];
+    join_path(dest, MAX_PATH, g_temp_dir, L"TVGuard-latest.apk");
+    DeleteFileW(dest);
+    wchar_t args[8192];
+    _snwprintf(args, 8192, L"-ApkUrl \"%s\" -ShaUrl \"%s\" -OutFile \"%s\"",
+        apk_url, sha_url, dest);
+    args[8191] = L'\0';
+    post_log(L"正在下载 %s…", tag);
+    code = run_powershell(g_ps_download, args, output, 8192);
+    if (code == 0 && file_exists(dest)) {
+        wcscpy(out, dest);
+        post_log(L"最新 APK 已下载并校验。");
+        return TRUE;
+    }
+    post_log(L"下载或校验失败，使用内置 APK。");
+    return TRUE;
+}
+
+static BOOL is_checked(HWND h) {
+    return h && SendMessageW(h, BM_GETCHECK, 0, 0) == BST_CHECKED;
+}
+
 static DWORD WINAPI install_thread(LPVOID param) {
+    InstallTask *task = (InstallTask *)param;
+    if (!task) return 0;
     wchar_t target[320];
-    wcscpy(target, (const wchar_t *)param);
-    free(param);
+    wcscpy(target, task->target);
 
     wchar_t out[32768];
+    wchar_t args[4096];
+    wchar_t apk[MAX_PATH];
+    apk[0] = L'\0';
     post_status(1);
     post_log(L"目标电视：%s", target);
     post_log(L"正在启动内置 ADB…");
     run_adb(L"start-server", out, 32768);
     if (out[0]) post_log(L"%s", out);
 
-    wchar_t args[1024];
-    _snwprintf(args, 1024, L"connect \"%s\"", target);
+    _snwprintf(args, 4096, L"connect \"%s\"", target);
     post_log(L"正在连接 %s…", target);
     int code = run_adb(args, out, 32768);
     if (out[0]) post_log(L"%s", out);
     if (code != 0 || wcsstr(out, L"failed") || wcsstr(out, L"cannot")) {
         post_log(L"连接失败：请确认电视已打开 ADB 调试，并和电脑在同一局域网。");
         post_status(4);
+        free(task);
         return 0;
     }
 
@@ -245,44 +480,123 @@ static DWORD WINAPI install_thread(LPVOID param) {
     if (!ready) {
         post_log(L"等待电视授权超时。");
         post_status(4);
+        free(task);
         return 0;
     }
 
+    if (task->local_apk[0]) {
+        if (file_exists(task->local_apk)) {
+            wcscpy(apk, task->local_apk);
+            post_log(L"使用本地 APK：%s", apk);
+        } else {
+            post_log(L"本地 APK 不存在。");
+            post_status(4);
+            free(task);
+            return 0;
+        }
+    } else {
+        resolve_latest_apk(apk, MAX_PATH);
+    }
+    if (!file_exists(apk)) {
+        post_log(L"没有可用的 APK。");
+        post_status(4);
+        free(task);
+        return 0;
+    }
+    post_log(L"安装包：%s", apk);
+
     post_log(L"电视已连接，开始安装 TVGuard…");
     post_status(3);
-    _snwprintf(args, 1024, L"-s \"%s\" install -r -g \"%s\"", target, g_apk_path);
+    _snwprintf(args, 4096, L"-s \"%s\" install -r -g \"%s\"", target, apk);
     code = run_adb(args, out, 32768);
     if (out[0]) post_log(L"%s", out);
     if (code != 0 || wcsstr(out, L"Failure") || wcsstr(out, L"failed")) {
         post_log(L"APK 安装失败。");
         post_status(4);
+        free(task);
         return 0;
     }
 
-    post_log(L"安装成功，正在授予基础权限…");
-    const wchar_t *grants[] = {
-        L"-s \"%s\" shell appops set com.muyang.tvguard SYSTEM_ALERT_WINDOW allow",
-        L"-s \"%s\" shell pm grant com.muyang.tvguard android.permission.POST_NOTIFICATIONS",
-        L"-s \"%s\" shell pm grant com.muyang.tvguard android.permission.CAMERA",
-        L"-s \"%s\" shell pm grant com.muyang.tvguard android.permission.WRITE_SECURE_SETTINGS",
-        L"-s \"%s\" shell appops set com.muyang.tvguard ACCESS_RESTRICTED_SETTINGS allow",
-        L"-s \"%s\" shell dumpsys deviceidle whitelist +com.muyang.tvguard",
-        L"-s \"%s\" shell am set-standby-bucket com.muyang.tvguard active",
-        L"-s \"%s\" shell cmd appops set com.muyang.tvguard START_FOREGROUND allow",
-        L"-s \"%s\" shell cmd appops set com.muyang.tvguard RUN_IN_BACKGROUND allow",
-        L"-s \"%s\" shell cmd notification allow_listener com.muyang.tvguard/com.muyang.tvguard.revival.RevivalListener",
-        L"-s \"%s\" shell am start -n com.muyang.tvguard/.MainActivity"
-    };
-    for (size_t i = 0; i < sizeof(grants) / sizeof(grants[0]); ++i) {
-        _snwprintf(args, 1024, grants[i], target);
-        args[1023] = L'\0';
+    post_log(L"安装成功，正在授予所选权限…");
+    if (task->notify) {
+        _snwprintf(args, 4096, L"-s \"%s\" shell pm grant com.muyang.tvguard android.permission.POST_NOTIFICATIONS", target);
         run_adb(args, out, 32768);
     }
+    if (task->camera) {
+        _snwprintf(args, 4096, L"-s \"%s\" shell pm grant com.muyang.tvguard android.permission.CAMERA", target);
+        run_adb(args, out, 32768);
+    }
+    if (task->secure) {
+        _snwprintf(args, 4096, L"-s \"%s\" shell pm grant com.muyang.tvguard android.permission.WRITE_SECURE_SETTINGS", target);
+        run_adb(args, out, 32768);
+    }
+    if (task->overlay) {
+        _snwprintf(args, 4096, L"-s \"%s\" shell appops set com.muyang.tvguard SYSTEM_ALERT_WINDOW allow", target);
+        run_adb(args, out, 32768);
+        _snwprintf(args, 4096, L"-s \"%s\" shell appops set com.muyang.tvguard ACCESS_RESTRICTED_SETTINGS allow", target);
+        run_adb(args, out, 32768);
+    }
+    if (task->battery) {
+        const wchar_t *cmds[] = {
+            L"shell dumpsys deviceidle whitelist +com.muyang.tvguard",
+            L"shell am set-standby-bucket com.muyang.tvguard active",
+            L"shell cmd appops set com.muyang.tvguard START_FOREGROUND allow",
+            L"shell cmd appops set com.muyang.tvguard RUN_IN_BACKGROUND allow",
+            L"shell appops set com.muyang.tvguard APP_AUTO_START allow",
+            L"shell appops set com.muyang.tvguard APP_ASSOC_START allow",
+            L"shell appops set com.muyang.tvguard AUTO_START allow",
+            L"shell appops set com.muyang.tvguard ASSOC_START allow"
+        };
+        for (size_t i = 0; i < sizeof(cmds) / sizeof(cmds[0]); ++i) {
+            _snwprintf(args, 4096, L"-s \"%s\" %s", target, cmds[i]);
+            run_adb(args, out, 32768);
+        }
+    }
+    if (task->listener) {
+        const wchar_t *service = L"com.muyang.tvguard/com.muyang.tvguard.revival.RevivalListener";
+        _snwprintf(args, 4096, L"-s \"%s\" shell cmd notification allow_listener %s", target, service);
+        run_adb(args, out, 32768);
+        _snwprintf(args, 4096, L"-s \"%s\" shell settings get secure enabled_notification_listeners", target);
+        run_adb(args, out, 32768);
+        wchar_t *nl = wcspbrk(out, L"\r\n");
+        if (nl) *nl = L'\0';
+        if (!wcsstr(out, service)) {
+            if (wcscmp(out, L"null") == 0) out[0] = L'\0';
+            wchar_t value[4096];
+            _snwprintf(value, 4096, L"%s%s%s", out, out[0] ? L":" : L"", service);
+            value[4095] = L'\0';
+            _snwprintf(args, 4096, L"-s \"%s\" shell settings put secure enabled_notification_listeners \"%s\"", target, value);
+            run_adb(args, out, 32768);
+        }
+        post_log(L"通知监听：已请求授权。");
+    }
+    if (task->access) {
+        const wchar_t *service = L"com.muyang.tvguard/com.muyang.tvguard.LockAccessibilityService";
+        _snwprintf(args, 4096, L"-s \"%s\" shell settings get secure enabled_accessibility_services", target);
+        run_adb(args, out, 32768);
+        wchar_t *nl = wcspbrk(out, L"\r\n");
+        if (nl) *nl = L'\0';
+        if (!wcsstr(out, service)) {
+            if (wcscmp(out, L"null") == 0) out[0] = L'\0';
+            wchar_t value[4096];
+            _snwprintf(value, 4096, L"%s%s%s", out, out[0] ? L":" : L"", service);
+            value[4095] = L'\0';
+            _snwprintf(args, 4096, L"-s \"%s\" shell settings put secure enabled_accessibility_services \"%s\"", target, value);
+            run_adb(args, out, 32768);
+        }
+        _snwprintf(args, 4096, L"-s \"%s\" shell settings put secure accessibility_enabled 1", target);
+        run_adb(args, out, 32768);
+        post_log(L"无障碍：已请求启用。");
+    }
+
+    _snwprintf(args, 4096, L"-s \"%s\" shell am start -n com.muyang.tvguard/.MainActivity", target);
+    run_adb(args, out, 32768);
 
     post_log(L"");
-    post_log(L"安装与基础授权完成。");
-    post_log(L"请在电视上打开「护苗屏锁 / 电视守护」，设置密码并启用无障碍。");
+    post_log(L"安装与授权完成。");
+    post_log(L"请在电视上打开「护苗屏锁 / 电视守护」，设置密码并检查所需权限。");
     post_status(5);
+    free(task);
     return 0;
 }
 
@@ -314,7 +628,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             CLEARTYPE_QUALITY, FIXED_PITCH, L"Consolas");
 
         g_title = make_static(hwnd, L"TVGuard 安装助手", 98, 22, 540, 42, SS_LEFT);
-        g_subtitle = make_static(hwnd, L"电视守护 · 一条龙 ADB 安装与授权", 100, 66, 540, 22, SS_LEFT);
+        g_subtitle = make_static(hwnd, L"安装助手 v1.1 · 在线更新 / 本地 APK / 可选权限", 100, 66, 540, 22, SS_LEFT);
         g_version = make_static(hwnd, L"TVGuard 2.1.4", 680, 32, 170, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 130, 720, 24, SS_LEFT);
@@ -339,14 +653,54 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             460, 360, 230, 46, hwnd, (HMENU)ID_INSTALL, g_instance, NULL);
         g_status = make_static(hwnd, L"等待开始", 50, 416, 760, 24, SS_LEFT);
 
-        g_section3 = make_static(hwnd, L"安装日志", 50, 477, 720, 24, SS_LEFT);
+        g_section3 = make_static(hwnd, L"3  安装源与额外权限", 50, 470, 720, 24, SS_LEFT);
+        g_pick_apk = CreateWindowExW(0, L"BUTTON", L"选择本地 APK",
+            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            50, 500, 150, 30, hwnd, (HMENU)ID_PICK_APK, g_instance, NULL);
+        g_apk_label = make_static(hwnd,
+            L"默认：安装时自动检查最新版；失败则用内置 APK",
+            215, 506, 610, 22, SS_LEFT);
+        g_latest_label = make_static(hwnd,
+            L"Gitee 最新版：安装时自动请求；也可选择本地 APK",
+            50, 538, 780, 22, SS_LEFT);
+
+        g_opt_notify = CreateWindowExW(0, L"BUTTON", L"通知权限",
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            50, 570, 140, 24, hwnd, (HMENU)ID_OPT_NOTIFY, g_instance, NULL);
+        g_opt_camera = CreateWindowExW(0, L"BUTTON", L"相机（人脸）",
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            200, 570, 150, 24, hwnd, (HMENU)ID_OPT_CAMERA, g_instance, NULL);
+        g_opt_battery = CreateWindowExW(0, L"BUTTON", L"电池 / 后台保活",
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            360, 570, 160, 24, hwnd, (HMENU)ID_OPT_BATTERY, g_instance, NULL);
+        g_opt_overlay = CreateWindowExW(0, L"BUTTON", L"悬浮窗 / 受限设置",
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            530, 570, 180, 24, hwnd, (HMENU)ID_OPT_OVERLAY, g_instance, NULL);
+        g_opt_secure = CreateWindowExW(0, L"BUTTON", L"WRITE_SECURE_SETTINGS",
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            50, 600, 220, 24, hwnd, (HMENU)ID_OPT_SECURE, g_instance, NULL);
+        g_opt_listener = CreateWindowExW(0, L"BUTTON", L"通知监听（快速复活）",
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            290, 600, 210, 24, hwnd, (HMENU)ID_OPT_LISTENER, g_instance, NULL);
+        g_opt_access = CreateWindowExW(0, L"BUTTON", L"无障碍（防逃逸看护）",
+            WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
+            520, 600, 200, 24, hwnd, (HMENU)ID_OPT_ACCESS, g_instance, NULL);
+        SendMessageW(g_opt_notify, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(g_opt_camera, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(g_opt_battery, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(g_opt_overlay, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(g_opt_secure, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(g_opt_listener, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(g_opt_access, BM_SETCHECK, BST_CHECKED, 0);
+
+        g_section4 = make_static(hwnd, L"4  安装日志", 50, 640, 720, 24, SS_LEFT);
         g_log = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT",
-            L"准备就绪。内置 ADB 和 TVGuard APK，无需额外安装。",
+            L"准备就绪。可自动检查 Gitee 最新版，或选择本地 APK。",
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
-            50, 505, 780, 170, hwnd, (HMENU)ID_LOG, g_instance, NULL);
+            50, 668, 780, 190, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.4 · 安装完成后请在电视上设置密码并启用无障碍",
-            30, 725, 820, 20, SS_LEFT);
+            L"内置 ADB · TVGuard 2.1.4 · 安装助手 v1.1 · 安装后请设置密码并检查权限",
+            30, 875, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
         SendMessageW(g_subtitle, WM_SETFONT, (WPARAM)g_small_font, TRUE);
@@ -354,7 +708,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         SendMessageW(g_section1, WM_SETFONT, (WPARAM)g_section_font, TRUE);
         SendMessageW(g_section2, WM_SETFONT, (WPARAM)g_section_font, TRUE);
         SendMessageW(g_section3, WM_SETFONT, (WPARAM)g_section_font, TRUE);
+        SendMessageW(g_section4, WM_SETFONT, (WPARAM)g_section_font, TRUE);
         SendMessageW(g_help, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_pick_apk, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_apk_label, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_latest_label, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_opt_notify, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_opt_camera, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_opt_battery, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_opt_overlay, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_opt_secure, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_opt_listener, WM_SETFONT, (WPARAM)g_small_font, TRUE);
+        SendMessageW(g_opt_access, WM_SETFONT, (WPARAM)g_small_font, TRUE);
         SendMessageW(g_footer, WM_SETFONT, (WPARAM)g_small_font, TRUE);
         SendMessageW(g_ip_label, WM_SETFONT, (WPARAM)g_small_font, TRUE);
         SendMessageW(g_port_label, WM_SETFONT, (WPARAM)g_small_font, TRUE);
@@ -399,23 +764,36 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         return 0;
     }
     case WM_COMMAND:
+        if (LOWORD(wParam) == ID_PICK_APK) {
+            pick_apk(hwnd);
+            return 0;
+        }
         if (LOWORD(wParam) == ID_INSTALL) {
             wchar_t target[320];
             if (!build_target(target, 320)) {
                 MessageBoxW(hwnd, L"请输入正确的电视 IP 和端口。", APP_TITLE, MB_ICONWARNING);
                 return 0;
             }
-            if (!file_exists(g_apk_path)) {
-                MessageBoxW(hwnd, L"runtime\\TVGuard-2.1.4.apk 不存在，请完整解压安装包。", APP_TITLE, MB_ICONERROR);
+            InstallTask *task = (InstallTask *)calloc(1, sizeof(InstallTask));
+            if (!task) {
+                MessageBoxW(hwnd, L"内存不足。", APP_TITLE, MB_ICONERROR);
                 return 0;
             }
+            wcscpy(task->target, target);
+            wcscpy(task->local_apk, g_selected_apk);
+            task->notify = is_checked(g_opt_notify);
+            task->camera = is_checked(g_opt_camera);
+            task->battery = is_checked(g_opt_battery);
+            task->overlay = is_checked(g_opt_overlay);
+            task->secure = is_checked(g_opt_secure);
+            task->listener = is_checked(g_opt_listener);
+            task->access = is_checked(g_opt_access);
             EnableWindow(g_install, FALSE);
             SetWindowTextW(g_install, L"安装中…");
-            wchar_t *copy = _wcsdup(target);
-            HANDLE thread = CreateThread(NULL, 0, install_thread, copy, 0, NULL);
+            HANDLE thread = CreateThread(NULL, 0, install_thread, task, 0, NULL);
             if (thread) CloseHandle(thread);
             else {
-                free(copy);
+                free(task);
                 EnableWindow(g_install, TRUE);
                 SetWindowTextW(g_install, L"连接并安装");
             }
@@ -430,7 +808,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             return (LRESULT)g_edit_brush;
         }
         SetBkMode(hdc, OPAQUE);
-        if (ctl == g_section1 || ctl == g_section2 || ctl == g_section3) {
+        if (ctl == g_section1 || ctl == g_section2 || ctl == g_section3 || ctl == g_section4) {
             SetTextColor(hdc, C_GOLD);
         } else if (ctl == g_status) {
             SetTextColor(hdc, g_status_color);
@@ -456,10 +834,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         FillRect(dc, &client, g_bg_brush);
         RECT card1 = {28, 112, 852, 280};
         RECT card2 = {28, 289, 852, 449};
-        RECT card3 = {28, 461, 852, 706};
+        RECT card3 = {28, 458, 852, 630};
+        RECT card4 = {28, 640, 852, 868};
         draw_card(dc, &card1);
         draw_card(dc, &card2);
         draw_card(dc, &card3);
+        draw_card(dc, &card4);
         HPEN line = CreatePen(PS_SOLID, 1, C_BORDER);
         HGDIOBJ old = SelectObject(dc, line);
         MoveToEx(dc, 28, 100, NULL);
@@ -543,6 +923,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     join_path(adb_dir, MAX_PATH, g_runtime_dir, L"adb");
     join_path(g_adb_path, MAX_PATH, adb_dir, L"adb.exe");
     join_path(g_apk_path, MAX_PATH, g_runtime_dir, L"TVGuard-2.1.4.apk");
+    prepare_scripts();
 
     INITCOMMONCONTROLSEX icc;
     icc.dwSize = sizeof(icc);
@@ -562,7 +943,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     wc.lpszClassName = L"TVGuardNativeInstaller";
     if (!RegisterClassExW(&wc)) return 1;
 
-    RECT rect = {0, 0, 880, 780};
+    RECT rect = {0, 0, 880, 930};
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     AdjustWindowRect(&rect, style, FALSE);
     int win_w = rect.right - rect.left;

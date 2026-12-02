@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 extension Color {
     static let tvBg = Color(red: 7.0 / 255.0, green: 17.0 / 255.0, blue: 31.0 / 255.0)
@@ -12,6 +13,14 @@ struct ContentView: View {
     @StateObject private var model = InstallerModel()
     @State private var host = ""
     @State private var port = "5555"
+    @State private var selectedAPK: URL?
+    @State private var optNotifications = true
+    @State private var optCamera = true
+    @State private var optBattery = true
+    @State private var optOverlay = true
+    @State private var optSecureSettings = true
+    @State private var optNotificationListener = true
+    @State private var optAccessibility = true
 
     var body: some View {
         ZStack {
@@ -19,14 +28,16 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 connectionCard
+                sourceOptionsCard
                 statusBar
                 logCard
                 footer
             }
             .padding(24)
         }
-        .frame(minWidth: 720, minHeight: 560)
+        .frame(minWidth: 760, minHeight: 860)
         .preferredColorScheme(.dark)
+        .onAppear { model.refreshLatest() }
     }
 
     private var header: some View {
@@ -55,7 +66,7 @@ struct ContentView: View {
 
             Spacer()
 
-            Text("v1.0 · 内置 ADB + APK")
+            Text("v1.1 · 在线检查 / 本地 APK / 可选权限")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(.tvMuted)
         }
@@ -74,7 +85,7 @@ struct ContentView: View {
                     .frame(width: 96)
 
                 Button(action: {
-                    model.start(host: host, port: port)
+                    startInstall()
                 }) {
                     HStack(spacing: 8) {
                         Image(systemName: model.running ? "hourglass" : "bolt.fill")
@@ -125,9 +136,101 @@ struct ContentView: View {
                         .stroke(Color.tvStroke)
                 )
                 .onSubmit {
-                    model.start(host: host, port: port)
+                    startInstall()
                 }
         }
+    }
+
+    private var sourceOptionsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("安装包与权限")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.tvMuted)
+                Spacer()
+                Text(model.latestMessage)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(.tvMuted)
+                    .lineLimit(1)
+                Button(model.checkingLatest ? "检查中…" : "检查最新版") {
+                    model.refreshLatest()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5))
+                .foregroundColor(.tvAccent)
+                .disabled(model.checkingLatest || model.running)
+            }
+
+            HStack(spacing: 10) {
+                Button("选择本地 APK") { chooseAPK() }
+                    .buttonStyle(.bordered)
+                    .disabled(model.running)
+                Text(selectedAPK?.lastPathComponent ?? "未选择：安装时自动检查最新版，失败则用内置 APK")
+                    .font(.system(size: 11.5))
+                    .foregroundColor(.tvMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if selectedAPK != nil {
+                    Button("清除") { selectedAPK = nil }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(.tvAccent)
+                        .disabled(model.running)
+                }
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 7) {
+                optionToggle("通知权限", isOn: $optNotifications)
+                optionToggle("相机（人脸）", isOn: $optCamera)
+                optionToggle("电池 / 后台保活", isOn: $optBattery)
+                optionToggle("悬浮窗 / 受限设置", isOn: $optOverlay)
+                optionToggle("WRITE_SECURE_SETTINGS", isOn: $optSecureSettings)
+                optionToggle("通知监听（快速复活）", isOn: $optNotificationListener)
+                optionToggle("无障碍（防逃逸看护）", isOn: $optAccessibility)
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.tvCard)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color.tvStroke)
+        )
+    }
+
+    private func optionToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: isOn)
+            .toggleStyle(.checkbox)
+            .font(.system(size: 12))
+            .foregroundColor(.white.opacity(0.86))
+            .disabled(model.running)
+    }
+
+    private func chooseAPK() {
+        let panel = NSOpenPanel()
+        panel.title = "选择 TVGuard APK"
+        panel.allowedFileTypes = ["apk"]
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK {
+            selectedAPK = panel.url
+        }
+    }
+
+    private func startInstall() {
+        let options = InstallOptions(
+            notifications: optNotifications,
+            camera: optCamera,
+            battery: optBattery,
+            overlay: optOverlay,
+            secureSettings: optSecureSettings,
+            notificationListener: optNotificationListener,
+            accessibility: optAccessibility
+        )
+        model.start(host: host, port: port, options: options, localAPK: selectedAPK)
     }
 
     private var statusBar: some View {

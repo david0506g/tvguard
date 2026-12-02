@@ -268,7 +268,11 @@ android/dist/TVGuard-2.1.4.apk
 
 ## 安装助手（Windows / macOS）
 
-两套原生安装助手，内置 adb 和 APK，输入电视 IP 即可连接、安装和授权；不需要安装 Android SDK 或命令行。
+两套原生安装助手（v1.1），内置 adb 和 APK，输入电视 IP 即可连接、安装和授权；不需要安装 Android SDK 或命令行。
+
+- 安装时自动检查 Gitee 最新 Release，发现新版本会下载并校验 SHA-256；网络失败则使用内置 APK；
+- 也可以“选择本地 APK”直接安装；
+- 安装前可勾选额外权限：通知、相机、电池/后台、悬浮窗、WRITE_SECURE_SETTINGS、通知监听、无障碍。
 
 ### Windows
 
