@@ -4,7 +4,6 @@
 
 - 包名：`com.muyang.tvguard`
 - 版本：`2.1.4 (18)`
-- **注意：2.1.4 使用新的应用包名 `com.muyang.tvguard` 和新的 Android 签名证书。2.1.3 及更早版本使用旧包名/旧证书，不能覆盖升级；请先卸载旧版，再安装 2.1.4。本地设置和云端绑定需要重新配置/生成绑定码。**
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
 - APK：`android/dist/TVGuard-2.1.4.apk`
