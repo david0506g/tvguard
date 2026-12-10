@@ -110,7 +110,7 @@ public final class Ui {
         TextView view = text(context, value, 13, FAINT, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(context, 8);
+        lp.topMargin = 0;
         view.setLayoutParams(lp);
         return view;
     }
@@ -119,21 +119,21 @@ public final class Ui {
         Button button = new Button(context);
         button.setText(label);
         button.setAllCaps(false);
-        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setGravity(Gravity.CENTER);
-        button.setMinHeight(dp(context, 48));
-        button.setMinimumHeight(dp(context, 48));
-        button.setPadding(dp(context, 20), dp(context, 8), dp(context, 20), dp(context, 8));
+        button.setMinHeight(dp(context, 44));
+        button.setMinimumHeight(dp(context, 44));
+        button.setPadding(dp(context, 20), dp(context, 6), dp(context, 20), dp(context, 6));
         button.setFocusable(true);
         button.setFocusableInTouchMode(true);
         button.setBackground(buttonBackground(context, primary));
         button.setTextColor(primary ? 0xff182130 : TEXT);
         button.setStateListAnimator(null);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(context, 50));
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(context, 44));
         lp.rightMargin = dp(context, 12);
-        lp.topMargin = dp(context, 8);
+        lp.topMargin = 0;
         button.setLayoutParams(lp);
         return button;
     }
@@ -159,7 +159,7 @@ public final class Ui {
     public static Button smallButton(Context context, String label) {
         Button button = button(context, label, false);
         button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        button.setMinHeight(dp(context, 42));
+        button.setMinHeight(dp(context, 38));
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) button.getLayoutParams();
         lp.height = dp(context, 44);
         return button;
@@ -207,7 +207,7 @@ public final class Ui {
 
     public static LinearLayout buttonRow(Context context, Button... buttons) {
         LinearLayout row = horizontal(context);
-        row.setPadding(0, dp(context, 4), 0, dp(context, 10));
+        row.setPadding(0, dp(context, 8), 0, dp(context, 8));
         for (Button button : buttons) {
             row.addView(button);
         }

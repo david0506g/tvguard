@@ -11,16 +11,19 @@ import android.widget.ScrollView;
  * the button clipped. Add a bottom margin after focus scrolling.
  */
 public final class SafeScrollView extends ScrollView {
+    private final int extraTop;
     private final int extraBottom;
 
     public SafeScrollView(Context context) {
         super(context);
-        extraBottom = Math.round(64 * context.getResources().getDisplayMetrics().density);
+        extraTop = Math.round(96 * context.getResources().getDisplayMetrics().density);
+        extraBottom = Math.round(96 * context.getResources().getDisplayMetrics().density);
     }
 
     public SafeScrollView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        extraBottom = Math.round(64 * context.getResources().getDisplayMetrics().density);
+        extraTop = Math.round(96 * context.getResources().getDisplayMetrics().density);
+        extraBottom = Math.round(96 * context.getResources().getDisplayMetrics().density);
     }
 
     @Override
@@ -34,10 +37,14 @@ public final class SafeScrollView extends ScrollView {
             int[] scrollPos = new int[2];
             focused.getLocationInWindow(focusPos);
             getLocationInWindow(scrollPos);
-            int bottom = focusPos[1] - scrollPos[1] + focused.getHeight();
-            int limit = getHeight() - extraBottom;
-            if (bottom > limit) {
-                scrollBy(0, bottom - limit);
+            int top = focusPos[1] - scrollPos[1];
+            int bottom = top + focused.getHeight();
+            if (top < extraTop) {
+                scrollBy(0, top - extraTop);
+            }
+            int bottomLimit = getHeight() - extraBottom;
+            if (bottom > bottomLimit) {
+                scrollBy(0, bottom - bottomLimit);
             }
         });
     }
