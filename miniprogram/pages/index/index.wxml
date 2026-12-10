@@ -45,7 +45,7 @@
       <view class="lock-info" wx:elif="{{item.activeGrant}}">
         下次锁屏 {{item.activeGrant.endText}} · 剩余 {{item.activeGrant.remainingText}}
       </view>
-      <view class="lock-info" wx:else>当前已锁定 · 按允许时段执行</view>
+      <view class="lock-info" wx:else>当前按允许时段执行</view>
       <view class="actions">
         <button class="btn deny" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="pauseDevice">临时禁止</button>
