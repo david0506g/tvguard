@@ -73,8 +73,12 @@ final class InstallerModel: ObservableObject {
         appendLog("")
 
         setStatus("启动 ADB")
-        var result = runADB(["start-server"], timeout: 30)
-        logOutput(result.output)
+        guard startADBServer() else {
+            fail("ADB 服务启动失败。请重试，或把电视重启后再连接。")
+            return
+        }
+        appendLog("ADB 服务已启动。")
+        var result: (code: Int32, output: String) = (0, "")
         if isCancelled { return }
 
         setStatus("连接电视")
@@ -392,6 +396,30 @@ final class InstallerModel: ObservableObject {
     }
 
     // MARK: - ADB helpers
+
+    /// Start the adb server with stdout/stderr detached. If the server inherits
+    /// the installer's pipe, macOS kills it after the client exits (SIGPIPE),
+    /// which makes the device disappear before install starts.
+    private func startADBServer() -> Bool {
+        guard let adb = preparedADBURL ?? bundledADBURL else { return false }
+        let task = Process()
+        task.executableURL = adb
+        task.arguments = ["start-server"]
+        task.standardOutput = FileHandle.nullDevice
+        task.standardError = FileHandle.nullDevice
+        task.standardInput = FileHandle.nullDevice
+        var environment = ProcessInfo.processInfo.environment
+        environment["LC_ALL"] = "en_US.UTF-8"
+        environment["LANG"] = "en_US.UTF-8"
+        task.environment = environment
+        do {
+            try task.run()
+            task.waitUntilExit()
+            return task.terminationStatus == 0
+        } catch {
+            return false
+        }
+    }
 
     private func runADB(_ arguments: [String], timeout: TimeInterval) -> (code: Int32, output: String) {
         guard let adb = preparedADBURL ?? bundledADBURL else { return (-1, "内置 adb 不存在") }
