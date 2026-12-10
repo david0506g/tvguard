@@ -9,5 +9,5 @@ elif [[ -f config.js ]]; then
   echo "config.js already exists; leaving it unchanged"
 else
   cp config.example.js config.js
-  echo "config.js <- config.example.js (fill in your cloud env/service/apiBase)"
+  echo "config.js <- config.example.js (fill in your apiBase)"
 fi

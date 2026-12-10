@@ -7,9 +7,10 @@ App({
   globalData: {
     token: '',
     tokenExpiresAt: 0,
-    cloudConfigured: false,
-    env: config.env,
-    service: config.service
+    cloudConfigured: false
+    // 旧微信云托管字段已停用：
+    // env: config.env,
+    // service: config.service
   },
 
   onLaunch() {
