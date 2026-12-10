@@ -91,7 +91,7 @@ adb connect 电视IP:5555
 adb install -r android/dist/TVGuard-2.1.4.apk
 ```
 
-或使用图形安装助手（内置 adb + APK，输入电视 IP 即可）：
+或使用图形安装助手（内置 adb，在线下载最新 APK，输入电视 IP 即可）：
 
 - Windows：`windows/TVGuard-Installer-Windows-x64.zip`
 - macOS：`macos/TVGuard-Installer-macOS.dmg`（已公证）
@@ -253,7 +253,7 @@ android/dist/TVGuard-2.1.4.apk
 - 真实服务 `https://api.example.com`：电视生成绑定码 → 云端绑定 → WSS → 1 分钟授权 → 自动解锁；
 - 授权到期：`last_lock_reason=家长临时授权到期`、`locked=true`；设置页在前台时按设计不强行覆盖；
 - 模拟云服务也完整跑通过一次；
-- macOS 安装助手：Universal 构建、Developer ID 签名、Apple 公证并 staple，内置 adb/APK 自检通过（`--self-test`）。
+- macOS 安装助手：Universal 构建、Developer ID 签名、Apple 公证并 staple，内置 adb 自检通过（`--self-test`）。
 
 **仍需真机验证**：
 
@@ -275,9 +275,9 @@ android/dist/TVGuard-2.1.4.apk
 
 ## 安装助手（Windows / macOS）
 
-两套原生安装助手（v1.1），内置 adb 和 APK，输入电视 IP 即可连接、安装和授权；不需要安装 Android SDK 或命令行。
+两套原生安装助手（v1.1），内置 adb，在线下载最新 APK，输入电视 IP 即可连接、安装和授权；不需要安装 Android SDK 或命令行。
 
-- 安装时自动检查 Gitee 最新 Release，发现新版本会下载并校验 SHA-256；网络失败则使用内置 APK；
+- 安装时自动检查 Gitee 最新 Release，下载最新 APK 并校验 SHA-256；网络失败时会提示需要联网，不再内置 APK；
 - 也可以“选择本地 APK”直接安装；
 - 安装前可勾选额外权限：通知、相机、电池/后台、悬浮窗、WRITE_SECURE_SETTINGS、通知监听、无障碍。
 
@@ -297,7 +297,7 @@ android/dist/TVGuard-2.1.4.apk
 - 安装包：`macos/TVGuard-Installer-macOS.dmg`（Developer ID 签名、Apple 公证并 staple）
 - 便携包：`macos/TVGuard-Installer-macOS.zip`
 - Universal 二进制（Apple Silicon / Intel），支持 macOS 12 及以上
-- 内置 adb + APK，输入电视 IP 自动连接、安装和授权
+- 内置 adb，在线下载最新 APK，输入电视 IP 自动连接、安装和授权
 - 重新构建：`cd macos && ./build-macos.sh`
 - 公证构建：`NOTARY_PROFILE=your-notary-profile ./build-macos.sh`
 
