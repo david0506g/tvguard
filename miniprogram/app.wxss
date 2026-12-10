@@ -233,3 +233,48 @@ page {
 .reward-wrap {
   margin-top: 18rpx;
 }
+
+
+.sheet-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 999;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-end;
+}
+.sheet {
+  width: 100%;
+  box-sizing: border-box;
+  background: #102337;
+  border-radius: 28rpx 28rpx 0 0;
+  padding: 18rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  box-shadow: 0 -12rpx 40rpx rgba(0, 0, 0, 0.35);
+}
+.sheet-handle {
+  width: 72rpx;
+  height: 8rpx;
+  border-radius: 8rpx;
+  background: #2a4056;
+  margin: 0 auto 20rpx;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+.sheet-title {
+  color: #e6eef7;
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.sheet-close {
+  color: #8ea3b8;
+  font-size: 44rpx;
+  line-height: 1;
+  padding: 0 8rpx;
+}

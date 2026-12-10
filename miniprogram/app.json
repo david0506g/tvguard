@@ -1,8 +1,7 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/windows/windows",
-    "pages/support/support"
+    "pages/windows/windows"
   ],
   "window": {
     "navigationBarTitleText": "护苗屏锁",

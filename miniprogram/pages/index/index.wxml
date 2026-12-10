@@ -89,7 +89,28 @@
   <view class="muted">远程授权仅控制 TVGuard 的锁屏策略；电视必须在线。</view>
 
   <view class="support-entry" bindtap="openSupport">
-    <text class="support-entry-title">邮件 &amp; 支持</text>
+    <text class="support-entry-title">邮件与支持</text>
     <text class="support-entry-arrow">›</text>
+  </view>
+
+  <view wx:if="{{supportOpen}}" class="sheet-mask" bindtap="closeSupport" catchtouchmove="noop">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view class="sheet-title">邮件与支持</view>
+        <view class="sheet-close" bindtap="closeSupport">×</view>
+      </view>
+      <view class="muted support-intro">有任何意见和建议，可以通过邮箱联系作者。</view>
+      <view class="support-email">{{supportEmail}}</view>
+      <button class="btn secondary support-copy" bindtap="copySupportEmail">复制邮箱</button>
+      <view class="support-divider"></view>
+      <block wx:if="{{rewardAvailable}}">
+        <view class="support-note">如果这个工具帮到了你，可以点下面的「喜欢开发者」支持一下。</view>
+        <view class="reward-wrap">
+          <reward />
+        </view>
+      </block>
+      <view wx:else class="support-note">赞赏入口需要微信基础库 3.17.5 及以上。</view>
+    </view>
   </view>
 </view>
