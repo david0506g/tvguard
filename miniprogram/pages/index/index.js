@@ -1,6 +1,4 @@
 const app = getApp();
-const SUPPORT_EMAIL = 'david0506@qq.com';
-
 function request(path, options = {}) {
   return app.request(path, options);
 }
@@ -18,8 +16,7 @@ Page({
     windowDeviceName: '',
     windows: [],
     windowsLoading: false,
-    windowsError: '',
-    rewardAvailable: false
+    windowsError: ''
   },
 
   onLoad() {
@@ -28,8 +25,6 @@ Page({
       withShareTicket: true,
       menus: ['shareAppMessage', 'shareTimeline']
     });
-    const sdk = String((wx.getSystemInfoSync() || {}).SDKVersion || '0');
-    this.setData({ rewardAvailable: compareVersion(sdk, '3.17.5') >= 0 });
   },
 
   onShow() {
@@ -276,20 +271,8 @@ Page({
     });
   },
 
-  copySupportEmail() {
-    wx.showModal({
-      title: '邮件支持',
-      content: SUPPORT_EMAIL,
-      confirmText: '复制邮箱',
-      cancelText: '关闭',
-      success: (res) => {
-        if (!res.confirm) return;
-        wx.setClipboardData({
-          data: SUPPORT_EMAIL,
-          success: () => wx.showToast({ title: '邮箱已复制', icon: 'success' })
-        });
-      }
-    });
+  openSupport() {
+    wx.navigateTo({ url: '/pages/support/support' });
   },
 
   unbindDevice(e) {
@@ -461,14 +444,4 @@ function formatDuration(minutes) {
 }
 
 
-function compareVersion(a, b) {
-  const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0);
-  const pb = String(b || '0').split('.').map((x) => parseInt(x, 10) || 0);
-  const length = Math.max(pa.length, pb.length);
-  for (let i = 0; i < length; i += 1) {
-    const x = pa[i] || 0;
-    const y = pb[i] || 0;
-    if (x !== y) return x > y ? 1 : -1;
-  }
-  return 0;
-}
+

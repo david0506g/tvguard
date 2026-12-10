@@ -88,17 +88,8 @@
 
   <view class="muted">远程授权仅控制 TVGuard 的锁屏策略；电视必须在线。</view>
 
-  <view class="support-card">
-    <view class="support-row">
-      <view class="support-link" bindtap="copySupportEmail">邮件支持</view>
-      <view class="support-hint">遇到问题或建议，欢迎联系作者</view>
-    </view>
-    <block wx:if="{{rewardAvailable}}">
-      <view class="reward-wrap">
-        <reward />
-      </view>
-      <view class="support-note">如果这个工具帮到了你，欢迎「喜欢开发者」支持一下。</view>
-    </block>
-    <view wx:else class="support-note">赞赏入口需要微信基础库 3.17.5 及以上。</view>
+  <view class="support-entry" bindtap="openSupport">
+    <text class="support-entry-title">邮件 &amp; 支持</text>
+    <text class="support-entry-arrow">›</text>
   </view>
 </view>
