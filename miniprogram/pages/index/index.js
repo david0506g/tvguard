@@ -347,13 +347,6 @@ Page({
   noop() {
   },
 
-  copySupportEmail() {
-    wx.setClipboardData({
-      data: SUPPORT_EMAIL,
-      success: () => wx.showToast({ title: '邮箱已复制', icon: 'success' })
-    });
-  },
-
   unbindDevice(e) {
     const deviceId = e.currentTarget.dataset.id;
     const deviceName = e.currentTarget.dataset.name || '电视';

@@ -121,7 +121,6 @@
       </view>
       <view class="muted support-intro">有任何意见和建议，可以邮件联系。</view>
       <view class="support-email">{{supportEmail}}</view>
-      <button class="btn secondary support-copy" bindtap="copySupportEmail">复制邮箱</button>
       <view class="support-divider"></view>
       <block wx:if="{{rewardAvailable}}">
         <view class="support-note">如果这个工具帮到了你，可以点下面的「喜欢开发者」支持一下。</view>

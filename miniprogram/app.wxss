@@ -392,9 +392,6 @@ page {
   font-weight: 600;
   word-break: break-all;
 }
-.support-copy {
-  margin-top: 20rpx;
-}
 .support-divider {
   height: 1rpx;
   background: #2a4056;
