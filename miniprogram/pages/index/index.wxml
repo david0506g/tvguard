@@ -121,6 +121,15 @@
       </view>
       <view class="muted support-intro">有任何意见和建议，可以邮件联系。</view>
       <view class="support-email">{{supportEmail}}</view>
+      <view class="feedback-heading">站内留言</view>
+      <textarea class="feedback-input" maxlength="1000" placeholder="请描述问题或建议…"
+                value="{{feedbackContent}}" bindinput="onFeedbackInput"></textarea>
+      <input class="feedback-contact" maxlength="120" placeholder="联系方式（可选）"
+             value="{{feedbackContact}}" bindinput="onFeedbackContactInput" />
+      <button class="btn secondary feedback-submit" bindtap="submitFeedback"
+              loading="{{feedbackBusy}}" disabled="{{feedbackBusy}}">提交反馈</button>
+      <view wx:if="{{feedbackMessage}}" class="feedback-message">{{feedbackMessage}}</view>
+      <view class="feedback-privacy">反馈仅用于联系作者处理问题。</view>
       <view class="support-divider"></view>
       <block wx:if="{{rewardAvailable}}">
         <view class="support-note">如果这个工具帮到了你，可以点下面的「喜欢开发者」支持一下。</view>

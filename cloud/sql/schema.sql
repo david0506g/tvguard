@@ -64,6 +64,15 @@ CREATE TABLE IF NOT EXISTS device_usage_history (
   PRIMARY KEY (device_id, day_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS feedback (
+  feedback_id VARCHAR(64) PRIMARY KEY,
+  openid VARCHAR(128) NOT NULL,
+  contact VARCHAR(200) NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  created_at BIGINT NOT NULL,
+  KEY idx_feedback_openid (openid, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS schedules (
   device_id VARCHAR(64) PRIMARY KEY,
   windows_json TEXT NOT NULL,
