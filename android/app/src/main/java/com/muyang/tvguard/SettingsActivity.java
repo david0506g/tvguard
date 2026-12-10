@@ -309,12 +309,13 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
+        scroll.setPadding(0, 0, 0, Ui.dp(this, 48));
         FrameLayout.LayoutParams scrollLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
         root.addView(scroll, scrollLp);
 
         LinearLayout content = Ui.vertical(this);
-        content.setPadding(Ui.dp(this, 72), Ui.dp(this, 32), Ui.dp(this, 72), Ui.dp(this, 120));
+        content.setPadding(Ui.dp(this, 72), Ui.dp(this, 32), Ui.dp(this, 72), Ui.dp(this, 240));
         scroll.addView(content, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
@@ -330,7 +331,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         addGuardCard(content);
         addAboutCard(content, policy);
         // Extra bottom breathing room for TV overscan and D-pad focus scrolling.
-        content.addView(Ui.spacer(this, 32));
+        content.addView(Ui.spacer(this, 120));
         if (remoteFocus != null) {
             initialFocus = remoteFocus;
         }
@@ -872,8 +873,20 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
             if (manager == null) {
                 return "系统没有提供摄像头服务";
             }
+            if (checkSelfPermission(android.Manifest.permission.CAMERA)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return "未授予相机权限";
+            }
             String[] ids = manager.getCameraIdList();
             if (ids.length == 0) {
+                int legacy = 0;
+                try {
+                    legacy = android.hardware.Camera.getNumberOfCameras();
+                } catch (Exception ignored) {
+                }
+                if (legacy > 0) {
+                    return "Camera2 为 0，Camera1 检测到 " + legacy + " 个摄像头（录入时会自动尝试）";
+                }
                 return "未检测到摄像头，请连接 USB UVC 摄像头";
             }
             return "检测到 " + ids.length + " 个摄像头";

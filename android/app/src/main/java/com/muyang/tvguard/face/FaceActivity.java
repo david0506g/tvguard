@@ -6,8 +6,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.ImageFormat;
 import android.graphics.Matrix;
+import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
+import android.graphics.YuvImage;
+import android.hardware.Camera;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
@@ -45,6 +50,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.io.ByteArrayOutputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -78,6 +84,10 @@ public final class FaceActivity extends Activity {
     private Handler cameraHandler;
     private CameraManager cameraManager;
     private CameraDevice cameraDevice;
+    private android.hardware.Camera legacyCamera;
+    private byte[] legacyBuffer;
+    private int legacyWidth;
+    private int legacyHeight;
     private CameraCaptureSession captureSession;
     private ImageReader imageReader;
     private Surface previewSurface;
@@ -221,7 +231,7 @@ public final class FaceActivity extends Activity {
         super.onResume();
         paused = false;
         App.setInternalScreenVisible(true);
-        if (!finished && previewReady && cameraDevice == null
+        if (!finished && previewReady && cameraDevice == null && legacyCamera == null
                 && (hasCameraPermission() || (!permissionAsked && !permissionRequestInFlight))) {
             ensurePermissionThenStart();
         }
@@ -365,7 +375,7 @@ public final class FaceActivity extends Activity {
     // ------------------------------------------------------------------- camera
 
     private void startCamera() {
-        if (finished || paused || cameraDevice != null || !previewReady) {
+        if (finished || paused || cameraDevice != null || legacyCamera != null || !previewReady) {
             return;
         }
         try {
@@ -376,7 +386,16 @@ public final class FaceActivity extends Activity {
             }
             String[] ids = cameraManager.getCameraIdList();
             if (ids.length == 0) {
-                showCameraError("未检测到摄像头。请连接支持 UVC 的 USB 摄像头后重试。", true);
+                if (startLegacyCamera()) {
+                    return;
+                }
+                int legacyCount = 0;
+                try {
+                    legacyCount = android.hardware.Camera.getNumberOfCameras();
+                } catch (Exception ignored) {
+                }
+                showCameraError("未检测到摄像头（Camera2 0 / Camera1 "
+                        + legacyCount + "）。请检查 USB 摄像头和相机权限。", true);
                 return;
             }
             CameraChoice choice = chooseCamera(ids);
@@ -1037,9 +1056,132 @@ public final class FaceActivity extends Activity {
         }
     }
 
+    /**
+     * Some Xiaomi TV camera HALs expose only the legacy Camera1 API even though
+     * a UVC camera is connected. Use Camera1 preview + NV21 frames as fallback.
+     */
+    private boolean startLegacyCamera() {
+        try {
+            int count = android.hardware.Camera.getNumberOfCameras();
+            if (count <= 0) return false;
+            int index = 0;
+            android.hardware.Camera.CameraInfo info = new android.hardware.Camera.CameraInfo();
+            android.hardware.Camera.getCameraInfo(index, info);
+            legacyCamera = android.hardware.Camera.open(index);
+            if (legacyCamera == null) return false;
+            android.hardware.Camera.Parameters params = legacyCamera.getParameters();
+            List<android.hardware.Camera.Size> sizes = params.getSupportedPreviewSizes();
+            android.hardware.Camera.Size chosen = null;
+            if (sizes != null) {
+                for (android.hardware.Camera.Size size : sizes) {
+                    if (size.width <= 1280 && size.height <= 720
+                            && (chosen == null || size.width * size.height > chosen.width * chosen.height)) {
+                        chosen = size;
+                    }
+                }
+                if (chosen == null) chosen = sizes.get(0);
+            }
+            if (chosen == null) {
+                legacyCamera.release();
+                legacyCamera = null;
+                return false;
+            }
+            legacyWidth = chosen.width;
+            legacyHeight = chosen.height;
+            frameSize = new Size(legacyWidth, legacyHeight);
+            sensorOrientation = info.orientation;
+            lensFacing = info.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT
+                    ? CameraCharacteristics.LENS_FACING_FRONT
+                    : CameraCharacteristics.LENS_FACING_EXTERNAL;
+            params.setPreviewSize(legacyWidth, legacyHeight);
+            params.setPreviewFormat(ImageFormat.NV21);
+            legacyCamera.setParameters(params);
+            legacyCamera.setPreviewTexture(textureView.getSurfaceTexture());
+            legacyCamera.setDisplayOrientation(0);
+            legacyBuffer = new byte[legacyWidth * legacyHeight * 3 / 2];
+            legacyCamera.addCallbackBuffer(legacyBuffer);
+            legacyCamera.setPreviewCallbackWithBuffer((data, camera) -> {
+                if (finished || paused || closing || processing || awaitingRetry || success || saving) {
+                    camera.addCallbackBuffer(data);
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastAnalyzeAt < ANALYZE_THROTTLE_MS) {
+                    camera.addCallbackBuffer(data);
+                    return;
+                }
+                lastAnalyzeAt = now;
+                processing = true;
+                final byte[] copy = Arrays.copyOf(data, data.length);
+                camera.addCallbackBuffer(data);
+                worker.execute(() -> analyzeLegacyFrame(copy));
+            });
+            overlay.setStatus("正在打开摄像头…");
+            overlay.setCameraLabel("外接 USB 摄像头 · Camera1 · 本机处理");
+            overlay.setHint("请稍候");
+            updatePreviewTransform();
+            legacyCamera.startPreview();
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "Legacy camera fallback failed", t);
+            if (legacyCamera != null) {
+                try { legacyCamera.release(); } catch (Exception ignored) {}
+                legacyCamera = null;
+            }
+            return false;
+        }
+    }
+
+    private void analyzeLegacyFrame(byte[] nv21) {
+        Bitmap full = null;
+        FaceImageUtils.Analysis analysis = null;
+        float[] embedding = null;
+        String error = null;
+        try {
+            YuvImage yuv = new YuvImage(nv21, ImageFormat.NV21, legacyWidth, legacyHeight, null);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            yuv.compressToJpeg(new Rect(0, 0, legacyWidth, legacyHeight), 82, out);
+            Bitmap raw = BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size());
+            if (raw != null) {
+                int rotation = computeRotation();
+                Matrix matrix = new Matrix();
+                matrix.postRotate(rotation);
+                full = Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), matrix, true);
+                if (full != raw) raw.recycle();
+            }
+            if (full != null) {
+                analysis = FaceImageUtils.detectAndAlign(full);
+                if (analysis != null && analysis.face112 != null) {
+                    embedding = FaceEngine.get(getApplicationContext()).embed(analysis.face112);
+                }
+            }
+        } catch (Throwable t) {
+            error = "本地识别引擎异常：" + t.getClass().getSimpleName();
+            Log.e(TAG, "Legacy face analysis failed", t);
+        } finally {
+            FaceImageUtils.safeRecycle(full);
+            if (analysis != null) FaceImageUtils.safeRecycle(analysis.face112);
+        }
+        final String issue = analysis == null ? null : analysis.issue;
+        final boolean faceFound = embedding != null;
+        final float[] result = embedding;
+        final String failure = error;
+        processing = false;
+        main.post(() -> onAnalyzed(faceFound, issue, result, failure));
+    }
+
     private void closeCamera() {
         closing = true;
         cameraGeneration++;
+        if (legacyCamera != null) {
+            try {
+                legacyCamera.setPreviewCallbackWithBuffer(null);
+                legacyCamera.stopPreview();
+            } catch (Exception ignored) {
+            }
+            try { legacyCamera.release(); } catch (Exception ignored) {}
+            legacyCamera = null;
+        }
         if (captureSession != null) {
             try {
                 captureSession.close();
