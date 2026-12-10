@@ -19,6 +19,7 @@ Page({
     windowsLoading: false,
     windowsError: '',
     supportOpen: false,
+    bindPanelOpen: false,
     supportEmail: SUPPORT_EMAIL,
     rewardAvailable: false
   },
@@ -57,6 +58,15 @@ Page({
 
   toggleManualBind() {
     this.setData({ manualBindOpen: !this.data.manualBindOpen, message: '' });
+  },
+
+  openBindPanel() {
+    this.setData({ bindPanelOpen: true, manualBindOpen: false, message: '' });
+    wx.pageScrollTo({ scrollTop: 0, duration: 200 });
+  },
+
+  closeBindPanel() {
+    this.setData({ bindPanelOpen: false, manualBindOpen: false, bindCode: '', message: '' });
   },
 
   async loadDevices() {
@@ -178,7 +188,7 @@ Page({
     try {
       await app.login();
       await request('/api/bind', { method: 'POST', data: { code } });
-      this.setData({ bindCode: '', manualBindOpen: false, message: '' });
+      this.setData({ bindCode: '', manualBindOpen: false, bindPanelOpen: false, message: '' });
       wx.showToast({ title: '绑定成功', icon: 'success' });
       await this.loadDevices();
     } catch (e) {

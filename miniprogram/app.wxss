@@ -153,6 +153,14 @@ page {
 .head-btn-hover {
   background: #274766;
 }
+.head-link {
+  flex: 0 0 auto;
+  margin-left: 16rpx;
+  color: #8ea3b8;
+  font-size: 24rpx;
+  line-height: 56rpx;
+  padding: 0 4rpx;
+}
 .btn.deny {
   background: #ff9b8b;
   color: #2a1512;

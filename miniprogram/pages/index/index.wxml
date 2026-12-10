@@ -1,6 +1,6 @@
 <view class="container">
-  <view class="card">
-    <view class="title">护苗屏锁 · 远程控制</view>
+  <view class="card" wx:if="{{!devices.length || bindPanelOpen}}">
+    <view class="title">{{devices.length ? '绑定新电视' : '护苗屏锁 · 远程控制'}}</view>
     <view class="muted">扫码绑定新电视。绑定后可以远程控制电视：临时允许/禁止、管理允许时段、查看使用时长。</view>
     <button class="btn" bindtap="scanBind">扫码绑定新电视</button>
     <view class="manual-link" bindtap="toggleManualBind">
@@ -10,14 +10,19 @@
       <input class="input" maxlength="12" placeholder="例如 A7K9Q2" value="{{bindCode}}" bindinput="onCodeInput" />
       <button class="btn secondary" bindtap="bindDevice" loading="{{busy}}">手动绑定</button>
     </block>
-    <view wx:if="{{message}}" class="error">{{message}}</view>
-    <button wx:if="{{message}}" class="btn secondary" size="mini" bindtap="retryLoad">重试</button>
+    <view wx:if="{{devices.length}}" class="manual-link" bindtap="closeBindPanel">收起绑定</view>
+  </view>
+
+  <view wx:if="{{message}}" class="card">
+    <view class="error" style="margin-top:0;">{{message}}</view>
+    <button class="btn secondary" size="mini" bindtap="retryLoad">重试</button>
   </view>
 
   <view class="card">
     <view class="section-head">
       <view class="section-title">我的电视</view>
       <view class="head-actions">
+        <view wx:if="{{devices.length && !bindPanelOpen}}" class="head-link" bindtap="openBindPanel">绑定新电视</view>
         <view class="head-btn" hover-class="head-btn-hover" bindtap="loadDevices">刷新</view>
       </view>
     </view>
