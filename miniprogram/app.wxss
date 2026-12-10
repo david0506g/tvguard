@@ -92,6 +92,26 @@ page {
 }
 .stat-time { color: #dbe8f5; font-size: 24rpx; font-weight: 400; }
 .usage-note { color: #7f95aa; font-size: 21rpx; line-height: 1.55; margin-top: 8rpx; }
+.ratio-row { margin-top: 12rpx; }
+.ratio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8rpx;
+}
+.ratio-label { color: #8ea3b8; font-size: 22rpx; }
+.ratio-value { color: #e9b96b; font-size: 23rpx; font-weight: 600; }
+.ratio-track {
+  height: 10rpx;
+  border-radius: 10rpx;
+  background: #0a1b2a;
+  overflow: hidden;
+}
+.ratio-fill {
+  height: 100%;
+  border-radius: 10rpx;
+  background: linear-gradient(90deg, #70d7a1, #e9b96b);
+}
 .lock-summary {
   display: flex;
   align-items: center;

@@ -84,11 +84,15 @@ Page({
           endText: formatDate(d.pause.endAt),
           remainingText: formatDurationMs(Math.max(0, d.pause.endAt - Date.now()))
         } : null;
+        const screenMs = d.usage ? Math.max(0, Number(d.usage.todayScreenMs) || 0) : 0;
+        const unlockedMs = d.usage ? Math.max(0, Number(d.usage.todayUnlockedMs) || 0) : 0;
         const usage = d.usage ? {
-          screenText: formatDurationMs(d.usage.todayScreenMs),
-          unlockedText: formatDurationMs(d.usage.todayUnlockedMs),
+          screenText: formatDurationMs(screenMs),
+          unlockedText: formatDurationMs(unlockedMs),
           uptimeText: formatDurationMs(d.usage.uptimeMs),
-          reportedText: formatDateTime(d.usage.reportedAt)
+          reportedText: formatDateTime(d.usage.reportedAt),
+          unlockedMs,
+          watchRatio: unlockedMs > 0 ? Math.min(100, Math.round(screenMs * 100 / unlockedMs)) : 0
         } : null;
         return decorateDevice({ ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage }, null);
       });
@@ -500,6 +504,24 @@ function parseClock(value) {
   return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
 }
 
+function nextWindowStart(windows, now) {
+  for (let offset = 0; offset < 8; offset += 1) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const weekday = day.getDay() === 0 ? 7 : day.getDay();
+    let best = null;
+    for (const window of windows || []) {
+      const days = (window.days || []).map(Number);
+      if (!days.includes(weekday)) continue;
+      const start = parseClock(window.start);
+      const candidate = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, start, 0, 0);
+      if (candidate <= now) continue;
+      if (!best || candidate < best) best = candidate;
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
 function nextWindowEnd(windows, now) {
   const currentDay = now.getDay() === 0 ? 7 : now.getDay();
   const minutes = now.getHours() * 60 + now.getMinutes();
@@ -568,7 +590,8 @@ function decorateDevice(device, windows) {
     } else {
       label = '当前状态';
       text = '已锁定';
-      remaining = '等待允许时段';
+      const next = nextWindowStart(windows, new Date());
+      remaining = next ? `下次允许 ${formatDate(next.getTime())}` : '等待允许时段';
       tone = 'locked';
     }
   }

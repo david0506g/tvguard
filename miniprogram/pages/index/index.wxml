@@ -65,6 +65,15 @@
           <view class="stat-value stat-time">{{item.usage.reportedText}}</view>
         </view>
       </view>
+      <view class="ratio-row" wx:if="{{item.usage && item.usage.unlockedMs > 0}}">
+        <view class="ratio-head">
+          <text class="ratio-label">观看占解锁</text>
+          <text class="ratio-value">{{item.usage.watchRatio}}%</text>
+        </view>
+        <view class="ratio-track">
+          <view class="ratio-fill" style="width: {{item.usage.watchRatio}}%;"></view>
+        </view>
+      </view>
       <view class="usage-note" wx:if="{{item.usage}}">数据来自电视本地统计，仅包含使用时长，不包含观看内容。</view>
       <view class="inline-window">
         <view class="inline-window-main">
