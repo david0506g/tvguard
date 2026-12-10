@@ -55,6 +55,15 @@ CREATE TABLE IF NOT EXISTS pauses (
   KEY idx_device_end (device_id, end_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS device_usage_history (
+  device_id VARCHAR(64) NOT NULL,
+  day_key VARCHAR(8) NOT NULL,
+  screen_ms BIGINT NOT NULL DEFAULT 0,
+  unlocked_ms BIGINT NOT NULL DEFAULT 0,
+  reported_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (device_id, day_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS schedules (
   device_id VARCHAR(64) PRIMARY KEY,
   windows_json TEXT NOT NULL,

@@ -74,6 +74,21 @@
           <view class="ratio-fill" style="width: {{item.usage.watchRatio}}%;"></view>
         </view>
       </view>
+      <view class="history" wx:if="{{item.usage && item.usage.history.length}}">
+        <view class="history-head">
+          <text class="history-title">近 7 天观看</text>
+          <text class="history-total">累计 {{item.usage.historyTotalText}}</text>
+        </view>
+        <view class="history-bars">
+          <view class="history-col" wx:for="{{item.usage.history}}" wx:for-item="day" wx:key="dayKey">
+            <view class="history-track">
+              <view class="history-bar {{day.isToday ? 'today' : ''}}" style="height: {{day.height}}%;"></view>
+            </view>
+            <text class="history-label">{{day.label}}</text>
+          </view>
+        </view>
+      </view>
+      <view class="history-empty" wx:elif="{{item.usage}}">近 7 天数据积累中</view>
       <view class="usage-note" wx:if="{{item.usage}}">数据来自电视本地统计，仅包含使用时长，不包含观看内容。</view>
       <view class="inline-window">
         <view class="inline-window-main">

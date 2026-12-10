@@ -86,13 +86,26 @@ Page({
         } : null;
         const screenMs = d.usage ? Math.max(0, Number(d.usage.todayScreenMs) || 0) : 0;
         const unlockedMs = d.usage ? Math.max(0, Number(d.usage.todayUnlockedMs) || 0) : 0;
+        const historyRaw = Array.isArray(d.usageHistory) ? d.usageHistory : [];
+        const historyMax = Math.max(1, ...historyRaw.map((h) => Math.max(0, Number(h.screenMs) || 0)));
+        const todayKey = formatDayKey(new Date());
+        const history = historyRaw.map((h) => ({
+          dayKey: h.dayKey,
+          label: h.dayKey ? `${h.dayKey.slice(4, 6)}-${h.dayKey.slice(6, 8)}` : '',
+          screenText: formatDurationMs(h.screenMs),
+          height: Math.max(4, Math.round((Math.max(0, Number(h.screenMs) || 0) * 100) / historyMax)),
+          isToday: h.dayKey === todayKey
+        }));
+        const historyTotal = historyRaw.reduce((sum, h) => sum + Math.max(0, Number(h.screenMs) || 0), 0);
         const usage = d.usage ? {
           screenText: formatDurationMs(screenMs),
           unlockedText: formatDurationMs(unlockedMs),
           uptimeText: formatDurationMs(d.usage.uptimeMs),
           reportedText: formatDateTime(d.usage.reportedAt),
           unlockedMs,
-          watchRatio: unlockedMs > 0 ? Math.min(100, Math.round(screenMs * 100 / unlockedMs)) : 0
+          watchRatio: unlockedMs > 0 ? Math.min(100, Math.round(screenMs * 100 / unlockedMs)) : 0,
+          history,
+          historyTotalText: formatDurationMs(historyTotal)
         } : null;
         return decorateDevice({ ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage }, null);
       });
@@ -498,6 +511,11 @@ function formatDuration(minutes) {
 
 
 
+
+function formatDayKey(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+}
 
 function parseClock(value) {
   const parts = String(value || '0:0').split(':');

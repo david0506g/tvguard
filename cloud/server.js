@@ -94,6 +94,20 @@ async function initDb() {
     today_unlocked_ms BIGINT NOT NULL DEFAULT 0,
     reported_at BIGINT NOT NULL DEFAULT 0
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS device_usage_history (
+    device_id VARCHAR(64) NOT NULL,
+    day_key VARCHAR(8) NOT NULL,
+    screen_ms BIGINT NOT NULL DEFAULT 0,
+    unlocked_ms BIGINT NOT NULL DEFAULT 0,
+    reported_at BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (device_id, day_key)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  await pool.query(`INSERT INTO device_usage_history
+      (device_id,day_key,screen_ms,unlocked_ms,reported_at)
+    SELECT device_id,today_key,today_screen_ms,today_unlocked_ms,reported_at
+    FROM device_usage WHERE today_key <> ''
+    ON DUPLICATE KEY UPDATE screen_ms=VALUES(screen_ms),
+      unlocked_ms=VALUES(unlocked_ms),reported_at=VALUES(reported_at)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS schedules (
     device_id VARCHAR(64) PRIMARY KEY,
     windows_json TEXT NOT NULL,
@@ -206,6 +220,18 @@ async function currentUsage(deviceId) {
   };
 }
 
+async function currentUsageHistory(deviceId) {
+  const [rows] = await pool.query(
+    'SELECT day_key,screen_ms,unlocked_ms,reported_at FROM device_usage_history WHERE device_id=? ORDER BY day_key DESC LIMIT 7',
+    [deviceId]);
+  return rows.reverse().map((row) => ({
+    dayKey: row.day_key,
+    screenMs: Number(row.screen_ms),
+    unlockedMs: Number(row.unlocked_ms),
+    reportedAt: Number(row.reported_at)
+  }));
+}
+
 async function saveUsage(deviceId, usage) {
   await pool.query(
     `INSERT INTO device_usage (device_id,boot_at,uptime_ms,today_key,today_screen_ms,today_unlocked_ms,reported_at)
@@ -219,6 +245,17 @@ async function saveUsage(deviceId, usage) {
       Math.max(0, Number(usage.todayScreenMs) || 0),
       Math.max(0, Number(usage.todayUnlockedMs) || 0),
       now()]);
+  const dayKey = String(usage.todayKey || '').slice(0, 8);
+  if (/^\d{8}$/.test(dayKey)) {
+    await pool.query(
+      `INSERT INTO device_usage_history (device_id,day_key,screen_ms,unlocked_ms,reported_at)
+       VALUES (?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE screen_ms=VALUES(screen_ms),unlocked_ms=VALUES(unlocked_ms),reported_at=VALUES(reported_at)`,
+      [deviceId, dayKey,
+        Math.max(0, Number(usage.todayScreenMs) || 0),
+        Math.max(0, Number(usage.todayUnlockedMs) || 0),
+        now()]);
+  }
 }
 
 async function deleteDeviceData(deviceId) {
@@ -226,6 +263,7 @@ async function deleteDeviceData(deviceId) {
   await pool.query('DELETE FROM pauses WHERE device_id = ?', [deviceId]);
   await pool.query('DELETE FROM schedules WHERE device_id = ?', [deviceId]);
   await pool.query('DELETE FROM device_usage WHERE device_id = ?', [deviceId]);
+  await pool.query('DELETE FROM device_usage_history WHERE device_id = ?', [deviceId]);
   await pool.query('DELETE FROM devices WHERE device_id = ?', [deviceId]);
 }
 
@@ -544,6 +582,7 @@ async function handle(req, res) {
     for (const row of rows) {
       const active = await currentGrant(row.device_id);
       const usage = await currentUsage(row.device_id);
+      const usageHistory = await currentUsageHistory(row.device_id);
       const pause = await currentPause(row.device_id);
       devices.push({
         deviceId: row.device_id,
@@ -553,6 +592,7 @@ async function handle(req, res) {
         entitlementUntil: Number(row.entitlement_until),
         activeGrant: active ? { grantId: active.grantId, endAt: active.endAt } : null,
         usage: usage || null,
+        usageHistory,
         pause: pause ? { pauseId: pause.pauseId, endAt: pause.endAt } : null
       });
     }
