@@ -21,8 +21,12 @@
    # 填 remote.api_base / remote.ws_url；留空则只构建本地版，远程功能关闭
    ```
 2. **小程序 API 地址**
-   已提交的 `miniprogram/config.js` 默认是官方 `https://api.example.com`；Fork 时改成自己的 HTTPS API。
-   小程序使用 wx.request 直连 API；需要在微信后台把该域名加入 request 合法域名。
+   ```bash
+   cp miniprogram/config.example.js miniprogram/config.local.js
+   # 编辑 config.local.js，填 apiBase，例如 https://api.example.com
+   ```
+   `config.local.js` 已被 git 忽略，不会上传；小程序使用 wx.request 直连 API。
+   需要在微信后台把该域名加入 request 合法域名。
 3. **云服务器**
    ```bash
    cp cloud/.env.example cloud/.env
@@ -193,15 +197,15 @@ adb shell pm clear com.muyang.tvguard
 | 文件 | 用途 | 模板 |
 | --- | --- | --- |
 | `android/local.properties` | APK 远程服务地址 | `android/local.properties.example` |
-| `miniprogram/config.js` | 小程序 API 地址（公开配置） | 已提交官方默认值，直接编辑 |
+| `miniprogram/config.local.js` | 小程序 API 地址 | `miniprogram/config.example.js` |
 | `cloud/.env` | 本地云端环境变量 | `cloud/.env.example` |
 | `macos/local.env` | macOS 签名/公证 | `macos/local.env.example` |
 | `android/release/` | 发布签名 keystore 与密码 | 自行保管，整个目录忽略 |
 
 ```bash
 cp android/local.properties.example android/local.properties
+cp miniprogram/config.example.js miniprogram/config.local.js
 cp macos/local.env.example macos/local.env
-# 小程序 API 地址直接编辑已提交的 miniprogram/config.js（只放公开地址）
 ```
 
 真实 `WX_SECRET`、keystore 密码不要写进仓库；服务端使用环境变量，生产数据在 SQLite volume。

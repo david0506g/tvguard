@@ -1,7 +1,7 @@
-const config = require('./config');
+const config = require('./config.local');
 const TOKEN_KEY = 'tvguard_token';
 const EXPIRY_KEY = 'tvguard_token_expires_at';
-const CLOUD_CONFIG_ERROR = '未配置 API 地址：请编辑 miniprogram/config.js 的 apiBase';
+const CLOUD_CONFIG_ERROR = '未配置 API 地址：请复制 config.example.js 为 config.local.js 并填写 apiBase';
 
 App({
   globalData: {
