@@ -24,7 +24,7 @@
       <view class="head-btn refresh-btn" hover-class="head-btn-hover" bindtap="loadDevices">刷新</view>
       <view class="head-spacer"></view>
       <view wx:if="{{devices.length && !bindPanelOpen}}" class="head-plus"
-            hover-class="head-plus-hover" aria-label="绑定新电视" bindtap="openBindPanel">＋</view>
+            hover-class="head-plus-hover" bindtap="openBindPanel">＋</view>
     </view>
     <view wx:if="{{!devices.length}}" class="muted" style="margin-top:20rpx;">
       还没有绑定电视。请在电视「设置 → 远程授权」生成绑定码。
@@ -71,7 +71,7 @@
           <text class="ratio-value">{{item.usage.watchRatio}}%</text>
         </view>
         <view class="ratio-track">
-          <view class="ratio-fill" style="width: {{item.usage.watchRatio}}%;"></view>
+          <view class="ratio-fill" style="{{item.usage.ratioStyle}}"></view>
         </view>
       </view>
       <view class="history" wx:if="{{item.usage && item.usage.history.length}}">
@@ -82,13 +82,12 @@
         <view class="history-bars">
           <view class="history-col" wx:for="{{item.usage.history}}" wx:for-item="day" wx:key="dayKey">
             <view class="history-track">
-              <view class="history-bar {{day.isToday ? 'today' : ''}}" style="height: {{day.height}}%;"></view>
+              <view class="history-bar {{day.isToday ? 'today' : ''}}" style="{{day.barStyle}}"></view>
             </view>
             <text class="history-label">{{day.label}}</text>
           </view>
         </view>
       </view>
-      <view class="history-empty" wx:elif="{{item.usage}}">近 7 天数据积累中</view>
       <view class="usage-note" wx:if="{{item.usage}}">数据来自电视本地统计，仅包含使用时长，不包含观看内容。</view>
       <view class="inline-window">
         <view class="inline-window-main">

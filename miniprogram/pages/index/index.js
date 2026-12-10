@@ -109,6 +109,7 @@ Page({
         const historyMax = Math.max(1, ...history.map((h) => h.screenMs));
         for (const h of history) {
           h.height = Math.max(4, Math.round((h.screenMs * 100) / historyMax));
+          h.barStyle = `height:${h.height}%;`;
         }
         const historyTotal = history.reduce((sum, h) => sum + h.screenMs, 0);
         const usage = d.usage ? {
@@ -118,6 +119,7 @@ Page({
           reportedText: formatDateTime(d.usage.reportedAt),
           unlockedMs,
           watchRatio: unlockedMs > 0 ? Math.min(100, Math.round(screenMs * 100 / unlockedMs)) : 0,
+          ratioStyle: `width:${unlockedMs > 0 ? Math.min(100, Math.round(screenMs * 100 / unlockedMs)) : 0}%;`,
           history,
           historyTotalText: formatDurationMs(historyTotal)
         } : null;
