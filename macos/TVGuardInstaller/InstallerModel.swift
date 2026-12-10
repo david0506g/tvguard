@@ -23,6 +23,7 @@ final class InstallerModel: ObservableObject {
 
     private let queue = DispatchQueue(label: "com.muyang.tvguard.installer", qos: .userInitiated)
     private let lock = NSLock()
+    private var preparedADBURL: URL?
     private var cancelled = false
     private var process: Process?
 
@@ -65,7 +66,7 @@ final class InstallerModel: ObservableObject {
     // MARK: - Install flow
 
     private func performInstall(target: String, options: InstallOptions, localAPK: URL?) {
-        guard adbURL != nil else { fail("内置 adb 缺失，请重新下载完整安装包。"); return }
+        guard prepareADB() != nil else { fail("内置 adb 缺失，请重新下载完整安装包。"); return }
 
         appendLog("护苗屏锁安装助手")
         appendLog("目标电视：\(target)")
@@ -122,7 +123,20 @@ final class InstallerModel: ObservableObject {
         appendLog("电视已连接，开始安装 TVGuard…")
         result = runADB(["-s", target, "install", "-r", "-g", apk.path], timeout: 300)
         logOutput(result.output)
-        if result.code != 0 || result.output.contains("Failure") || result.output.lowercased().contains("failed") {
+        var installOK = result.code == 0
+            && !result.output.contains("Failure")
+            && !result.output.lowercased().contains("failed")
+            && result.output.lowercased().contains("success")
+        if !installOK && !isCancelled {
+            appendLog("首次安装未成功，改用非流式安装重试…")
+            result = runADB(["-s", target, "install", "--no-streaming", "-r", "-g", apk.path], timeout: 300)
+            logOutput(result.output)
+            installOK = result.code == 0
+                && !result.output.contains("Failure")
+                && !result.output.lowercased().contains("failed")
+                && result.output.lowercased().contains("success")
+        }
+        if !installOK {
             fail("APK 安装失败。")
             return
         }
@@ -380,7 +394,7 @@ final class InstallerModel: ObservableObject {
     // MARK: - ADB helpers
 
     private func runADB(_ arguments: [String], timeout: TimeInterval) -> (code: Int32, output: String) {
-        guard let adb = adbURL else { return (-1, "内置 adb 不存在") }
+        guard let adb = preparedADBURL ?? bundledADBURL else { return (-1, "内置 adb 不存在") }
         let task = Process()
         task.executableURL = adb
         task.arguments = arguments
@@ -443,10 +457,61 @@ final class InstallerModel: ObservableObject {
         return "\(host):\(port)"
     }
 
-    private var adbURL: URL? {
+    private var bundledADBURL: URL? {
         guard let base = Bundle.main.resourceURL else { return nil }
         let url = base.appendingPathComponent("runtime/adb/adb")
         return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
+    }
+
+    /// Copy adb out of the app bundle and strip com.apple.quarantine.
+    /// A quarantined adb starts its fork-server, crashes, and makes installs fail
+    /// with an empty "failed to install" message on macOS.
+    private func prepareADB() -> URL? {
+        if let preparedADBURL, FileManager.default.isExecutableFile(atPath: preparedADBURL.path) {
+            stripQuarantine(preparedADBURL)
+            return preparedADBURL
+        }
+        guard let source = bundledADBURL else { return nil }
+        let fm = FileManager.default
+        guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+            stripQuarantine(source)
+            preparedADBURL = source
+            return source
+        }
+        let dir = caches.appendingPathComponent("TVGuard/runtime", isDirectory: true)
+        let dest = dir.appendingPathComponent("adb")
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        var copy = !fm.isExecutableFile(atPath: dest.path)
+        if let srcSize = (try? fm.attributesOfItem(atPath: source.path)[.size] as? NSNumber)?.int64Value,
+           let dstSize = (try? fm.attributesOfItem(atPath: dest.path)[.size] as? NSNumber)?.int64Value,
+           srcSize != dstSize {
+            copy = true
+        }
+        if copy {
+            try? fm.removeItem(at: dest)
+            let ditto = Process()
+            ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            ditto.arguments = ["--noqtn", source.path, dest.path]
+            try? ditto.run()
+            ditto.waitUntilExit()
+            if !fm.isExecutableFile(atPath: dest.path) {
+                try? fm.copyItem(at: source, to: dest)
+            }
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: dest.path)
+        }
+        stripQuarantine(dest)
+        guard fm.isExecutableFile(atPath: dest.path) else { return nil }
+        preparedADBURL = dest
+        return dest
+    }
+
+    private func stripQuarantine(_ url: URL) {
+        let xattr = Process()
+        xattr.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
+        xattr.arguments = ["-d", "com.apple.quarantine", url.path]
+        try? xattr.run()
+        xattr.waitUntilExit()
     }
 
     // MARK: - State helpers

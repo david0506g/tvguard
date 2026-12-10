@@ -67,13 +67,13 @@ chmod +x "$APP/Contents/Resources/runtime/adb/adb"
 echo "[4/7] sign"
 if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "  identity: $SIGN_IDENTITY"
-  codesign --force --options runtime --timestamp \
-    --sign "$SIGN_IDENTITY" "$APP/Contents/Resources/runtime/adb/adb"
+  # Keep Google's original adb signature. Re-signing adb makes macOS kill
+  # its fork-server child (Killed: 9) during installs.
   codesign --force --options runtime --timestamp \
     --sign "$SIGN_IDENTITY" "$APP"
 else
   echo "  no Developer ID Application identity; using ad-hoc signature"
-  codesign --force --deep --sign - "$APP"
+  codesign --force --sign - "$APP"
 fi
 codesign --verify --deep --strict --verbose=2 "$APP"
 "$APP/Contents/MacOS/TVGuardInstaller" --self-test
