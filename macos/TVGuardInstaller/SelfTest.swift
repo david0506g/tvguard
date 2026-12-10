@@ -10,7 +10,7 @@ enum SelfTest {
 
         let runtime = Bundle.main.resourceURL?.appendingPathComponent("runtime")
         let adb = runtime?.appendingPathComponent("adb/adb")
-        let apk = runtime?.appendingPathComponent("TVGuard-2.1.4.apk")
+        let apk = runtime?.appendingPathComponent("TVGuard-2.1.5.apk")
         let fileManager = FileManager.default
 
         if let adb, fileManager.isExecutableFile(atPath: adb.path) {

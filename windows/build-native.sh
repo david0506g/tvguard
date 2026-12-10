@@ -2,7 +2,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-APK="${1:-$ROOT/android/dist/TVGuard-2.1.4.apk}"
+APK="${1:-$ROOT/android/dist/TVGuard-2.1.5.apk}"
 ADB_ZIP="$HERE/.cache/platform-tools-latest-windows.zip"
 WORK="$HERE/.native-build"
 OUT="$HERE/TVGuard-Installer-Windows-x64"
@@ -22,7 +22,7 @@ for f in adb.exe AdbWinApi.dll AdbWinUsbApi.dll libwinpthread-1.dll NOTICE.txt; 
     cp "$WORK/platform-tools/$f" "$OUT/runtime/adb/"
   fi
 done
-cp "$APK" "$OUT/runtime/TVGuard-2.1.4.apk"
+cp "$APK" "$OUT/runtime/TVGuard-2.1.5.apk"
 cp "$HERE/native/TVGuardInstaller.exe" "$OUT/TVGuardInstaller.exe"
 cp "$HERE/README.md" "$OUT/docs/README.txt"
 rm -f "$ZIP"

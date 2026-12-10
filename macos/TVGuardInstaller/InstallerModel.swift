@@ -248,12 +248,12 @@ final class InstallerModel: ObservableObject {
     }
 
     private var bundledVersion: String {
-        guard let name = apkURL?.lastPathComponent else { return "2.1.4" }
+        guard let name = apkURL?.lastPathComponent else { return "2.1.5" }
         let prefix = "TVGuard-"
         if name.hasPrefix(prefix) && name.hasSuffix(".apk") {
             return String(name.dropFirst(prefix.count).dropLast(4))
         }
-        return "2.1.4"
+        return "2.1.5"
     }
 
     func refreshLatest() {
@@ -464,7 +464,7 @@ final class InstallerModel: ObservableObject {
 
     private var apkURL: URL? {
         guard let base = Bundle.main.resourceURL else { return nil }
-        let url = base.appendingPathComponent("runtime/TVGuard-2.1.4.apk")
+        let url = base.appendingPathComponent("runtime/TVGuard-2.1.5.apk")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 

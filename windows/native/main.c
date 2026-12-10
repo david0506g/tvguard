@@ -89,7 +89,7 @@ static wchar_t g_selected_apk[MAX_PATH];
 static wchar_t g_temp_dir[MAX_PATH];
 static wchar_t g_ps_check[MAX_PATH];
 static wchar_t g_ps_download[MAX_PATH];
-static const wchar_t *g_bundled_version = L"2.1.4";
+static const wchar_t *g_bundled_version = L"2.1.5";
 
 typedef struct {
     wchar_t target[320];
@@ -629,7 +629,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         g_title = make_static(hwnd, L"护苗屏锁安装助手", 98, 22, 540, 42, SS_LEFT);
         g_subtitle = make_static(hwnd, L"安装助手 v1.1 · 在线更新 / 本地 APK / 可选权限", 100, 66, 540, 22, SS_LEFT);
-        g_version = make_static(hwnd, L"护苗屏锁 2.1.4", 680, 32, 170, 22, SS_RIGHT);
+        g_version = make_static(hwnd, L"护苗屏锁 2.1.5", 680, 32, 170, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 130, 720, 24, SS_LEFT);
         g_help = make_static(hwnd,
@@ -699,7 +699,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
             50, 668, 780, 190, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.4 · 安装助手 v1.1 · 安装后请设置密码并检查权限",
+            L"内置 ADB · TVGuard 2.1.5 · 安装助手 v1.1 · 安装后请设置密码并检查权限",
             30, 875, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
@@ -922,7 +922,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     wchar_t adb_dir[MAX_PATH];
     join_path(adb_dir, MAX_PATH, g_runtime_dir, L"adb");
     join_path(g_adb_path, MAX_PATH, adb_dir, L"adb.exe");
-    join_path(g_apk_path, MAX_PATH, g_runtime_dir, L"TVGuard-2.1.4.apk");
+    join_path(g_apk_path, MAX_PATH, g_runtime_dir, L"TVGuard-2.1.5.apk");
     prepare_scripts();
 
     INITCOMMONCONTROLSEX icc;
