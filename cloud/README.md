@@ -1,3 +1,5 @@
+> **2026-12 生产部署说明**：`tvguard` 已迁移到 `api.example.com`，入口使用宿主机 Caddy，应用运行在 Docker + SQLite volume；见 [docs/DEPLOY.md](../docs/DEPLOY.md)。下面的微信云托管内容保留为历史参考。
+
 # TV Guard 远程授权服务（微信云托管）
 
 这是一套用于 TV Guard 的**微信小程序 + 微信云托管**远程授权实现，独立于电视本地 APK 的免费功能。

@@ -51,7 +51,7 @@ android/      Android 源码、构建工具、签名、APK 发布物
 miniprogram/  微信小程序
 windows/      Windows 原生安装器
 macos/        macOS 原生安装器
-cloud/        微信云托管 Node 服务、Docker、SQL
+cloud/        Node 服务、Docker、SQLite/MySQL 兼容层
 docs/         架构、测试、推广文档
 ```
 
@@ -116,8 +116,8 @@ cp android/local.properties.example android/local.properties
 ```
 
 ```properties
-remote.api_base=https://你的云托管域名
-remote.ws_url=wss://你的云托管域名/ws
+remote.api_base=https://api.example.com
+remote.ws_url=wss://api.example.com/ws
 ```
 
 `android/local.properties` 已被 git 忽略。`android/build.sh` 会据此生成
@@ -146,7 +146,7 @@ remote.ws_url=wss://你的云托管域名/ws
 代码在：
 
 ```text
-cloud/                 微信云托管 Node.js 服务
+cloud/                 Node.js 服务（Docker + SQLite）
 miniprogram/           微信小程序
 ```
 
@@ -160,14 +160,14 @@ miniprogram/           微信小程序
 - `POST /api/devices/{id}/grant`
 - `WSS /ws`
 
-小程序使用 `wx.cloud.callContainer`，后端优先读取 `X-WX-OPENID`，不依赖云托管访问 `api.weixin.qq.com`。
+小程序使用 `wx.login` + `wx.request` 直连 `https://api.example.com`；服务端用 `WX_APPID`/`WX_SECRET` 换取 openid。需要在微信后台把该域名加入 request 合法域名。
 
 ### 远程安全边界
 
 - 设备令牌和每设备签名密钥存 Android Keystore；
 - 授权用 HMAC-SHA256 签名，电视验证设备 ID 和时间窗；
 - 绑定码一次性、10 分钟有效；
-- 远程服务是公网 HTTP/WSS，当前 `/api/auth/login` 信任微信云托管注入的 `X-WX-OPENID`；正式上线前建议把小程序接口拆到不对外开放的内网服务，或增加来源校验；
+- 远程服务是公网 HTTPS/WSS，`/api/auth/login` 支持 `wx.login` code 换取 openid；请保持 WX_SECRET 仅存服务端，并配置 request 合法域名；
 - 远程断线、云服务不可用不影响本地锁屏；
 - 平台不收费；小程序当前不展示广告位；
 - `REQUIRE_ENTITLEMENT=0`，旧权益字段保留但当前不启用；
@@ -211,7 +211,7 @@ cp macos/local.env.example macos/local.env
 小程序 `config.js` 是由 `config.local.js`（优先）或 `config.example.js` 生成的忽略文件；
 编辑 `config.local.js` 后重新运行 `scripts/setup-miniprogram.sh`。
 
-真实 `MYSQL_URL`、`WX_SECRET`、keystore 密码不要写进仓库；云端使用云托管环境变量。
+真实 `WX_SECRET`、keystore 密码不要写进仓库；服务端使用环境变量，生产数据在 SQLite volume。
 
 敏感配置可用独立的 macOS 原生工具管理：
 
@@ -253,14 +253,14 @@ android/dist/TVGuard-2.1.4.apk
 
 - 本地密码、时段、人脸、快速复活；
 - 允许时段结束自动锁屏（Handler + AlarmManager）；
-- 真实云托管 `https://tv.example.com`：电视生成绑定码 → 云端绑定 → WSS → 1 分钟授权 → 自动解锁；
+- 真实服务 `https://api.example.com`：电视生成绑定码 → 云端绑定 → WSS → 1 分钟授权 → 自动解锁；
 - 授权到期：`last_lock_reason=家长临时授权到期`、`locked=true`；设置页在前台时按设计不强行覆盖；
 - 模拟云服务也完整跑通过一次；
 - macOS 安装助手：Universal 构建、Developer ID 签名、Apple 公证并 staple，内置 adb/APK 自检通过（`--self-test`）。
 
 **仍需真机验证**：
 
-- 真实小米电视 + 云托管域名/WSS；
+- 真实小米电视 + `api.example.com` HTTPS/WSS；
 - HyperOS 信号源切换、待机强杀；
 - 真实 USB 摄像头和活体光照；
 - macOS 安装助手 + 真实电视的完整安装流程；
