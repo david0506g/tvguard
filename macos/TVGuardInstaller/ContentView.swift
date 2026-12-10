@@ -165,7 +165,7 @@ struct ContentView: View {
                 Button("选择本地 APK") { chooseAPK() }
                     .buttonStyle(.bordered)
                     .disabled(model.running)
-                Text(selectedAPK?.lastPathComponent ?? "未选择：安装时自动检查最新版，失败则用内置 APK")
+                Text(selectedAPK?.lastPathComponent ?? "未选择：安装时自动下载 Gitee 最新版")
                     .font(.system(size: 11.5))
                     .foregroundColor(.tvMuted)
                     .lineLimit(1)

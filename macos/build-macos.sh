@@ -11,7 +11,6 @@ if [[ -f "$HERE/local.env" ]]; then
   source "$HERE/local.env"
   set +a
 fi
-APK="${1:-$ROOT/android/dist/TVGuard-2.1.5.apk}"
 ADB_BIN="${ADB_BIN:-$ROOT/android/tools/sdk/platform-tools/adb}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
@@ -22,10 +21,6 @@ DMG="$HERE/TVGuard-Installer-macOS.dmg"
 ZIP="$HERE/TVGuard-Installer-macOS.zip"
 ICON="$ROOT/android/design/icon/humiao-pinglock-1024.png"
 
-if [[ ! -f "$APK" ]]; then
-  echo "APK not found: $APK" >&2
-  exit 1
-fi
 if [[ ! -x "$ADB_BIN" ]]; then
   echo "adb not found: $ADB_BIN" >&2
   exit 1
@@ -65,10 +60,9 @@ if [[ -f "$ICON" ]]; then
   iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 fi
 
-echo "[3/7] bundle adb and APK"
+echo "[3/7] bundle adb"
 cp "$ADB_BIN" "$APP/Contents/Resources/runtime/adb/adb"
 chmod +x "$APP/Contents/Resources/runtime/adb/adb"
-cp "$APK" "$APP/Contents/Resources/runtime/TVGuard-2.1.5.apk"
 
 echo "[4/7] sign"
 if [[ -n "$SIGN_IDENTITY" ]]; then

@@ -84,12 +84,10 @@ static void draw_logo(HDC dc) {
 }
 static wchar_t g_runtime_dir[MAX_PATH];
 static wchar_t g_adb_path[MAX_PATH];
-static wchar_t g_apk_path[MAX_PATH];
 static wchar_t g_selected_apk[MAX_PATH];
 static wchar_t g_temp_dir[MAX_PATH];
 static wchar_t g_ps_check[MAX_PATH];
 static wchar_t g_ps_download[MAX_PATH];
-static const wchar_t *g_bundled_version = L"2.1.5";
 
 typedef struct {
     wchar_t target[320];
@@ -234,7 +232,7 @@ static const char *PS_CHECK =
     "$ErrorActionPreference='Stop'\r\n"
     "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\r\n"
     "$r=(Invoke-WebRequest -UseBasicParsing -Uri 'https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=10').Content | ConvertFrom-Json\r\n"
-    "$rel=$r | Where-Object { -not $_.prerelease } | Select-Object -First 1\r\n"
+    "$rel=$r | Where-Object { -not $_.prerelease } | Sort-Object { try { [version]($_.tag_name.TrimStart('v')) } catch { [version]'0.0.0' } } -Descending | Select-Object -First 1\r\n"
     "if (-not $rel) { exit 1 }\r\n"
     "$apk=$rel.assets | Where-Object { $_.name -like '*.apk' } | Select-Object -First 1\r\n"
     "$sha=$rel.assets | Where-Object { $_.name -like '*.sha256' } | Select-Object -First 1\r\n"
@@ -383,37 +381,32 @@ static void pick_apk(HWND hwnd) {
 }
 
 static BOOL resolve_latest_apk(wchar_t *out, size_t cap) {
-    wcscpy(out, g_apk_path);
     if (!g_ps_check[0] && !prepare_scripts()) {
-        post_log(L"无法准备在线更新脚本，使用内置 APK。");
-        return TRUE;
+        post_log(L"无法准备在线更新脚本，安装助手需要联网下载 APK。");
+        return FALSE;
     }
     post_log(L"检查 Gitee 最新版本…");
     wchar_t output[8192];
     int code = run_powershell(g_ps_check, L"", output, 8192);
     if (code != 0 || !output[0]) {
-        post_log(L"检查最新版失败，使用内置 APK。");
-        return TRUE;
+        post_log(L"检查最新版失败；安装助手需要联网下载 APK。");
+        return FALSE;
     }
     wchar_t *line_end = wcspbrk(output, L"\r\n");
     if (line_end) *line_end = L'\0';
     wchar_t *bar1 = wcschr(output, L'|');
-    if (!bar1) { post_log(L"最新版返回格式异常，使用内置 APK。"); return TRUE; }
+    if (!bar1) { post_log(L"最新版返回格式异常。"); return FALSE; }
     *bar1 = L'\0';
     wchar_t *bar2 = wcschr(bar1 + 1, L'|');
-    if (!bar2) { post_log(L"最新版缺少校验文件，使用内置 APK。"); return TRUE; }
+    if (!bar2) { post_log(L"最新版缺少校验文件。"); return FALSE; }
     *bar2 = L'\0';
     wchar_t *tag = output;
     wchar_t *apk_url = bar1 + 1;
     wchar_t *sha_url = bar2 + 1;
     post_log(L"最新版本：%s", tag);
-    if (version_compare(tag, g_bundled_version) <= 0) {
-        post_log(L"内置 APK 已是最新。");
-        return TRUE;
-    }
     if (!g_ps_download[0] && !prepare_scripts()) {
-        post_log(L"无法准备下载脚本，使用内置 APK。");
-        return TRUE;
+        post_log(L"无法准备下载脚本，安装助手需要联网下载 APK。");
+        return FALSE;
     }
     wchar_t dest[MAX_PATH];
     join_path(dest, MAX_PATH, g_temp_dir, L"TVGuard-latest.apk");
@@ -429,8 +422,8 @@ static BOOL resolve_latest_apk(wchar_t *out, size_t cap) {
         post_log(L"最新 APK 已下载并校验。");
         return TRUE;
     }
-    post_log(L"下载或校验失败，使用内置 APK。");
-    return TRUE;
+    post_log(L"下载或校验失败；安装助手需要联网下载 APK。");
+    return FALSE;
 }
 
 static BOOL is_checked(HWND h) {
@@ -495,7 +488,12 @@ static DWORD WINAPI install_thread(LPVOID param) {
             return 0;
         }
     } else {
-        resolve_latest_apk(apk, MAX_PATH);
+        if (!resolve_latest_apk(apk, MAX_PATH)) {
+            post_log(L"没有可用的 APK；请联网或手动选择本地 APK。");
+            post_status(4);
+            free(task);
+            return 0;
+        }
     }
     if (!file_exists(apk)) {
         post_log(L"没有可用的 APK。");
@@ -629,7 +627,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
         g_title = make_static(hwnd, L"护苗屏锁安装助手", 98, 22, 540, 42, SS_LEFT);
         g_subtitle = make_static(hwnd, L"安装助手 v1.1 · 在线更新 / 本地 APK / 可选权限", 100, 66, 540, 22, SS_LEFT);
-        g_version = make_static(hwnd, L"护苗屏锁 2.1.5", 680, 32, 170, 22, SS_RIGHT);
+        g_version = make_static(hwnd, L"护苗屏锁 2.1.6", 680, 32, 170, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 130, 720, 24, SS_LEFT);
         g_help = make_static(hwnd,
@@ -658,7 +656,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
             50, 500, 150, 30, hwnd, (HMENU)ID_PICK_APK, g_instance, NULL);
         g_apk_label = make_static(hwnd,
-            L"默认：安装时自动检查最新版；失败则用内置 APK",
+            L"默认：安装时自动下载 Gitee 最新版",
             215, 506, 610, 22, SS_LEFT);
         g_latest_label = make_static(hwnd,
             L"Gitee 最新版：安装时自动请求；也可选择本地 APK",
@@ -699,7 +697,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
             50, 668, 780, 190, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.5 · 安装助手 v1.1 · 安装后请设置密码并检查权限",
+            L"内置 ADB · TVGuard 2.1.6 · 安装助手 v1.1 · 安装后请设置密码并检查权限",
             30, 875, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
@@ -922,7 +920,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     wchar_t adb_dir[MAX_PATH];
     join_path(adb_dir, MAX_PATH, g_runtime_dir, L"adb");
     join_path(g_adb_path, MAX_PATH, adb_dir, L"adb.exe");
-    join_path(g_apk_path, MAX_PATH, g_runtime_dir, L"TVGuard-2.1.5.apk");
     prepare_scripts();
 
     INITCOMMONCONTROLSEX icc;

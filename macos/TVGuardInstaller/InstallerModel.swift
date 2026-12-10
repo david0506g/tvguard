@@ -247,15 +247,6 @@ final class InstallerModel: ObservableObject {
         let shaURL: URL?
     }
 
-    private var bundledVersion: String {
-        guard let name = apkURL?.lastPathComponent else { return "2.1.5" }
-        let prefix = "TVGuard-"
-        if name.hasPrefix(prefix) && name.hasSuffix(".apk") {
-            return String(name.dropFirst(prefix.count).dropLast(4))
-        }
-        return "2.1.5"
-    }
-
     func refreshLatest() {
         if checkingLatest { return }
         checkingLatest = true
@@ -266,14 +257,10 @@ final class InstallerModel: ObservableObject {
             DispatchQueue.main.async {
                 self.checkingLatest = false
                 guard let info else {
-                    self.latestMessage = "网络不可用，将使用内置 \(self.bundledVersion)"
+                    self.latestMessage = "网络不可用：安装时需要联网下载 APK"
                     return
                 }
-                if self.versionGreater(info.version, than: self.bundledVersion) {
-                    self.latestMessage = "发现 \(info.version)，安装时自动下载"
-                } else {
-                    self.latestMessage = "已是最新 \(self.bundledVersion)"
-                }
+                self.latestMessage = "最新版 \(info.version)，安装时自动下载"
             }
         }
     }
@@ -289,20 +276,16 @@ final class InstallerModel: ObservableObject {
         }
         appendLog("检查 Gitee 最新版本…")
         guard let info = fetchLatest() else {
-            appendLog("检查最新版失败，使用内置 \(bundledVersion)。")
-            return apkURL
+            appendLog("检查最新版失败；安装助手需要联网下载 APK。")
+            return nil
         }
         appendLog("最新版本：\(info.version)")
-        if !versionGreater(info.version, than: bundledVersion) {
-            appendLog("内置 APK 已是最新。")
-            return apkURL
-        }
         if let downloaded = download(info) {
             appendLog("已下载并校验 \(info.version)。")
             return downloaded
         }
-        appendLog("下载失败，回退到内置 \(bundledVersion)。")
-        return apkURL
+        appendLog("下载失败；安装助手需要联网下载 APK。")
+        return nil
     }
 
     private func fetchLatest() -> LatestRelease? {
@@ -317,6 +300,7 @@ final class InstallerModel: ObservableObject {
             defer { semaphore.signal() }
             guard let data,
                   let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
+            var best: LatestRelease?
             for release in list {
                 if (release["prerelease"] as? Bool) == true { continue }
                 guard let tag = release["tag_name"] as? String else { continue }
@@ -327,9 +311,12 @@ final class InstallerModel: ObservableObject {
                 let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
                 let sha = assets.first(where: { ($0["name"] as? String)?.hasSuffix(".sha256") == true })
                 let shaURL = (sha?["browser_download_url"] as? String).flatMap(URL.init(string:))
-                result = LatestRelease(version: version, apkURL: apkURL, shaURL: shaURL)
-                break
+                let candidate = LatestRelease(version: version, apkURL: apkURL, shaURL: shaURL)
+                if best == nil || self.versionGreater(candidate.version, than: best!.version) {
+                    best = candidate
+                }
             }
+            result = best
         }.resume()
         _ = semaphore.wait(timeout: .now() + 20)
         return result
@@ -460,12 +447,6 @@ final class InstallerModel: ObservableObject {
         guard let base = Bundle.main.resourceURL else { return nil }
         let url = base.appendingPathComponent("runtime/adb/adb")
         return FileManager.default.isExecutableFile(atPath: url.path) ? url : nil
-    }
-
-    private var apkURL: URL? {
-        guard let base = Bundle.main.resourceURL else { return nil }
-        let url = base.appendingPathComponent("runtime/TVGuard-2.1.5.apk")
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     // MARK: - State helpers
