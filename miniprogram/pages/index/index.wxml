@@ -20,11 +20,11 @@
 
   <view class="card">
     <view class="section-head">
-      <view class="section-title">我的电视</view>
-      <view class="head-actions">
-        <view wx:if="{{devices.length && !bindPanelOpen}}" class="head-link" bindtap="openBindPanel">绑定新电视</view>
-        <view class="head-btn" hover-class="head-btn-hover" bindtap="loadDevices">刷新</view>
-      </view>
+      <view class="section-title section-title-inline">我的电视</view>
+      <view class="head-btn refresh-btn" hover-class="head-btn-hover" bindtap="loadDevices">刷新</view>
+      <view class="head-spacer"></view>
+      <view wx:if="{{devices.length && !bindPanelOpen}}" class="head-plus"
+            hover-class="head-plus-hover" aria-label="绑定新电视" bindtap="openBindPanel">＋</view>
     </view>
     <view wx:if="{{!devices.length}}" class="muted" style="margin-top:20rpx;">
       还没有绑定电视。请在电视「设置 → 远程授权」生成绑定码。

@@ -132,6 +132,33 @@ page {
   margin-left: 12rpx;
   white-space: nowrap;
 }
+.section-title-inline {
+  flex: 0 0 auto;
+}
+.head-spacer {
+  flex: 1 1 auto;
+  min-width: 12rpx;
+}
+.refresh-btn {
+  margin-left: 12rpx;
+}
+.head-plus {
+  flex: 0 0 auto;
+  width: 56rpx;
+  height: 56rpx;
+  line-height: 52rpx;
+  margin-left: 12rpx;
+  border: 1rpx solid #2a4056;
+  border-radius: 50%;
+  color: #8ea3b8;
+  font-size: 36rpx;
+  text-align: center;
+  box-sizing: border-box;
+}
+.head-plus-hover {
+  background: #1b3550;
+  color: #e9b96b;
+}
 .head-btn {
   display: block;
   flex: 0 0 auto;
