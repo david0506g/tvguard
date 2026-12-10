@@ -109,7 +109,8 @@ else
   exit 1
 fi
 echo "[6/6] apksigner"
-OUT="$DIST/TVGuard-2.1.4.apk"
+VERSION="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' "$ROOT/app/src/main/AndroidManifest.xml" | head -n 1)"
+OUT="$DIST/TVGuard-$VERSION.apk"
 "$BT/apksigner" sign \
   --ks "$KEYSTORE" --ks-key-alias tvguard \
   --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \

@@ -1,32 +1,11 @@
 const app = getApp();
-const config = require('../../config');
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 
 function request(path, options = {}) {
-  const token = app.globalData.token || wx.getStorageSync('tvguard_token');
-  const header = Object.assign({
-    'X-WX-SERVICE': config.service,
-    'content-type': 'application/json',
-    authorization: token ? `Bearer ${token}` : ''
-  }, options.header || {});
-  return new Promise((resolve, reject) => {
-    const onSuccess = (res) => {
-      if (res.statusCode >= 200 && res.statusCode < 300) resolve(res.data || {});
-      else reject(new Error((res.data && res.data.error) || `请求失败 (${res.statusCode})`));
-    };
-    wx.cloud.callContainer({
-      config: { env: config.env },
-      path,
-      method: options.method || 'GET',
-      header,
-      data: options.data,
-      timeout: 15000,
-      success: onSuccess,
-      fail: () => reject(new Error('云服务连接超时，请重试'))
-    });
-  });
+  return app.request(path, options);
 }
+
 
 function daysText(days) {
   const values = (days || []).map(Number).sort((a, b) => a - b);

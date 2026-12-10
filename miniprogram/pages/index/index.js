@@ -1,40 +1,7 @@
 const app = getApp();
-const config = require('../../config');
 
 function request(path, options = {}) {
-  return app.ensureToken().then((token) => new Promise((resolve, reject) => {
-    const method = options.method || 'GET';
-    const header = Object.assign({
-      'X-WX-SERVICE': config.service,
-      'content-type': 'application/json',
-      authorization: token ? `Bearer ${token}` : ''
-    }, options.header || {});
-    const onSuccess = (res) => {
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        resolve(res.data || {});
-        return;
-      }
-      // Only re-authenticate on a real 401, not on a timeout.
-      if (res.statusCode === 401 && !options.authRetried) {
-        app.clearAuth();
-        app.login(true).then(() => request(path, { ...options, authRetried: true }))
-          .then(resolve, reject);
-        return;
-      }
-      reject(new Error((res.data && res.data.error) || `请求失败 (${res.statusCode})`));
-    };
-    const onFail = (err) => reject(new Error(app.friendlyError(err)));
-    wx.cloud.callContainer({
-      config: { env: config.env },
-      path,
-      method,
-      timeout: 20000,
-      header,
-      data: options.data,
-      success: onSuccess,
-      fail: onFail
-    });
-  }));
+  return app.request(path, options);
 }
 
 

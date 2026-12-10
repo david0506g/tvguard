@@ -1,14 +1,14 @@
-# 护苗屏锁 TVGuard 2.1.4
+# 护苗屏锁 TVGuard 2.1.5
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
 - 包名：`com.muyang.tvguard`
-- 版本：`2.1.4 (18)`
+- 版本：`2.1.5 (19)`
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`android/dist/TVGuard-2.1.4.apk`
-- APK SHA-256：`752984933d087672f77982416dfe86092b0945be55e3819d5f60108d8cda8af9`
-- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.4)
+- APK：`android/dist/TVGuard-2.1.5.apk`
+- APK SHA-256：`55146250ba6fdca88de715e86dc1ba2978e06f686bd516539e5ecc36ac6bf206`
+- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.5)
 - 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
 > **本仓库只提交占位符，不包含可用的远程域名、云托管环境 ID 或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
@@ -23,10 +23,11 @@
 2. **小程序云环境**
    ```bash
    cp miniprogram/config.example.js miniprogram/config.local.js
-   # 填 env / service（apiBase 仅在备用请求方式使用）
+   # 填 apiBase，例如 https://api.example.com
    ./scripts/setup-miniprogram.sh
    ```
-   不配置时小程序会提示「未配置云环境」，不会发起云请求。
+   小程序使用 wx.request 直连 API；需要在微信后台把 `https://api.example.com` 加入 request 合法域名。
+   不配置时小程序会提示「未配置 API 地址」，不会发起请求。
 3. **云端**
    ```bash
    cp cloud/.env.example cloud/.env

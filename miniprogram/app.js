@@ -1,7 +1,7 @@
 const config = require('./config');
 const TOKEN_KEY = 'tvguard_token';
 const EXPIRY_KEY = 'tvguard_token_expires_at';
-const CLOUD_CONFIG_ERROR = '未配置云环境：请按 README 编辑 miniprogram/config.local.js，并运行 scripts/setup-miniprogram.sh';
+const CLOUD_CONFIG_ERROR = '未配置 API 地址：请按 README 编辑 miniprogram/config.local.js，并运行 scripts/setup-miniprogram.sh';
 
 App({
   globalData: {
@@ -13,14 +13,11 @@ App({
   },
 
   onLaunch() {
-    const configured = !!(String(config.env || '').trim() && String(config.service || '').trim());
+    const configured = !!String(config.apiBase || '').trim();
     this.globalData.cloudConfigured = configured;
     if (!configured) {
       this.clearAuth();
       return;
-    }
-    if (wx.cloud) {
-      wx.cloud.init({ env: config.env, traceUser: true });
     }
     const token = wx.getStorageSync(TOKEN_KEY) || '';
     const expiry = Number(wx.getStorageSync(EXPIRY_KEY) || 0);
@@ -66,39 +63,80 @@ App({
 
   _requestLogin() {
     return new Promise((resolve, reject) => {
-      if (!this.globalData.cloudConfigured || !wx.cloud) {
+      if (!this.globalData.cloudConfigured || !config.apiBase) {
         reject(new Error(CLOUD_CONFIG_ERROR));
         return;
       }
-      // X-WX-OPENID is injected by WeChat Cloud Run; no wx.login code is needed.
-      wx.cloud.callContainer({
-        config: { env: config.env },
-        path: '/api/auth/login',
-        method: 'POST',
-        timeout: 20000,
-        header: {
-          'X-WX-SERVICE': config.service,
-          'content-type': 'application/json'
-        },
-        data: {},
-        success: (response) => {
-          const body = response.data || {};
-          if (response.statusCode !== 200 || !body.token) {
-            reject(new Error(body.error || '云端登录失败，请稍后重试'));
+      wx.login({
+        success: (loginRes) => {
+          if (!loginRes.code) {
+            reject(new Error('微信登录失败，请重试'));
             return;
           }
-          const expiry = Number(body.expiresAt || 0) || (Date.now() + 7 * 24 * 3600 * 1000);
-          this.globalData.token = body.token;
-          this.globalData.tokenExpiresAt = expiry;
-          wx.setStorageSync(TOKEN_KEY, body.token);
-          wx.setStorageSync(EXPIRY_KEY, expiry);
-          resolve(body.token);
+          wx.request({
+            url: String(config.apiBase).replace(/\/+$/, '') + '/api/auth/login',
+            method: 'POST',
+            timeout: 20000,
+            header: { 'content-type': 'application/json' },
+            data: { code: loginRes.code },
+            success: (response) => {
+              const body = response.data || {};
+              if (response.statusCode !== 200 || !body.token) {
+                reject(new Error(body.error || '云端登录失败，请稍后重试'));
+                return;
+              }
+              const expiry = Number(body.expiresAt || 0) || (Date.now() + 7 * 24 * 3600 * 1000);
+              this.globalData.token = body.token;
+              this.globalData.tokenExpiresAt = expiry;
+              wx.setStorageSync(TOKEN_KEY, body.token);
+              wx.setStorageSync(EXPIRY_KEY, expiry);
+              resolve(body.token);
+            },
+            fail: (err) => {
+              reject(new Error(this.friendlyError(err)));
+            }
+          });
         },
         fail: (err) => {
           reject(new Error(this.friendlyError(err)));
         }
       });
     });
+  },
+
+  request(path, options = {}) {
+    return this.ensureToken().then((token) => new Promise((resolve, reject) => {
+      const base = String(config.apiBase || '').replace(/\/+$/, '');
+      if (!base) {
+        reject(new Error(CLOUD_CONFIG_ERROR));
+        return;
+      }
+      wx.request({
+        url: base + path,
+        method: options.method || 'GET',
+        timeout: options.timeout || 20000,
+        header: Object.assign({
+          'content-type': 'application/json',
+          authorization: token ? `Bearer ${token}` : ''
+        }, options.header || {}),
+        data: options.data,
+        success: (res) => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            resolve(res.data || {});
+            return;
+          }
+          if (res.statusCode === 401 && !options.authRetried) {
+            this.clearAuth();
+            this.login(true)
+              .then(() => this.request(path, { ...options, authRetried: true }))
+              .then(resolve, reject);
+            return;
+          }
+          reject(new Error((res.data && res.data.error) || `请求失败 (${res.statusCode})`));
+        },
+        fail: (err) => reject(new Error(this.friendlyError(err)))
+      });
+    }));
   },
 
   clearAuth() {
