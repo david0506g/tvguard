@@ -22,12 +22,11 @@
    ```
 2. **小程序 API 地址**
    ```bash
-   cp miniprogram/config.example.js miniprogram/config.local.js
-   # 填 apiBase，例如 https://api.example.com
-   ./scripts/setup-miniprogram.sh
+   # 直接编辑已提交的 miniprogram/config.js，填 apiBase
+   # 例如：apiBase: 'https://api.example.com'
    ```
-   小程序使用 wx.request 直连 API；需要在微信后台把 `https://api.example.com` 加入 request 合法域名。
-   不配置时小程序会提示「未配置 API 地址」，不会发起请求。
+   小程序使用 wx.request 直连 API；需要在微信后台把该域名加入 request 合法域名。
+   不配置时小程序会提示「未配置 API 地址」，但源码可以直接编译。
 3. **云服务器**
    ```bash
    cp cloud/.env.example cloud/.env
@@ -198,7 +197,7 @@ adb shell pm clear com.muyang.tvguard
 | 文件 | 用途 | 模板 |
 | --- | --- | --- |
 | `android/local.properties` | APK 远程服务地址 | `android/local.properties.example` |
-| `miniprogram/config.local.js` | 小程序云环境/服务/备用域名 | `miniprogram/config.example.js` |
+| `miniprogram/config.js` | 小程序 API 地址（公开配置） | 已提交空占位符，直接编辑 |
 | `cloud/.env` | 本地云端环境变量 | `cloud/.env.example` |
 | `macos/local.env` | macOS 签名/公证 | `macos/local.env.example` |
 | `android/release/` | 发布签名 keystore 与密码 | 自行保管，整个目录忽略 |
