@@ -100,7 +100,7 @@
         <view class="sheet-title">邮件与支持</view>
         <view class="sheet-close" bindtap="closeSupport">×</view>
       </view>
-      <view class="muted support-intro">有任何意见和建议，可以通过邮箱联系作者。</view>
+      <view class="muted support-intro">有任何意见和建议，可以邮件联系。</view>
       <view class="support-email">{{supportEmail}}</view>
       <button class="btn secondary support-copy" bindtap="copySupportEmail">复制邮箱</button>
       <view class="support-divider"></view>
