@@ -66,7 +66,10 @@ public final class Ui {
 
     public static LinearLayout card(Context context) {
         LinearLayout card = vertical(context);
-        card.setPadding(dp(context, 26), dp(context, 22), dp(context, 26), dp(context, 22));
+        // Extra bottom space for TV overscan and the last button/focus ring.
+        card.setPadding(dp(context, 26), dp(context, 22), dp(context, 26), dp(context, 48));
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
         card.setBackground(rounded(CARD, CARD_STROKE, 16, context));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -204,7 +207,7 @@ public final class Ui {
 
     public static LinearLayout buttonRow(Context context, Button... buttons) {
         LinearLayout row = horizontal(context);
-        row.setPadding(0, dp(context, 4), 0, 0);
+        row.setPadding(0, dp(context, 4), 0, dp(context, 10));
         for (Button button : buttons) {
             row.addView(button);
         }
