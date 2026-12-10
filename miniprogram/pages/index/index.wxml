@@ -39,10 +39,25 @@
               data-id="{{item.deviceId}}" data-name="{{item.name}}"
               bindtap="unbindDevice">解除绑定</view>
       </view>
-      <view class="usage" wx:if="{{item.usage}}">
-        <view class="usage-main">今日观看总时长 <text class="usage-value">{{item.usage.screenText}}</text></view>
-        <view class="usage-sub">数据更新 {{item.usage.reportedText}}</view>
+      <view class="usage-grid" wx:if="{{item.usage}}">
+        <view class="stat">
+          <view class="stat-label">今日观看</view>
+          <view class="stat-value">{{item.usage.screenText}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label">今日解锁</view>
+          <view class="stat-value">{{item.usage.unlockedText}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label">本次开机</view>
+          <view class="stat-value">{{item.usage.uptimeText}}</view>
+        </view>
+        <view class="stat">
+          <view class="stat-label">最近上报</view>
+          <view class="stat-value stat-time">{{item.usage.reportedText}}</view>
+        </view>
       </view>
+      <view class="usage-note" wx:if="{{item.usage}}">数据来自电视本地统计，仅包含使用时长，不包含观看内容。</view>
       <view class="pause" wx:if="{{item.pause}}">
         <text>家长临时禁止至 {{item.pause.endText}}，剩余 {{item.pause.remainingText}}</text>
         <text class="unpause" data-id="{{item.deviceId}}" bindtap="cancelPause">解除禁止</text>

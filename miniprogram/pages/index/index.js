@@ -84,6 +84,8 @@ Page({
         } : null;
         const usage = d.usage ? {
           screenText: formatDurationMs(d.usage.todayScreenMs),
+          unlockedText: formatDurationMs(d.usage.todayUnlockedMs),
+          uptimeText: formatDurationMs(d.usage.uptimeMs),
           reportedText: formatDateTime(d.usage.reportedAt)
         } : null;
         return { ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage };
