@@ -11,7 +11,7 @@
 - 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.5)
 - 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
-> **本仓库只提交占位符，不包含可用的远程域名、云托管环境 ID 或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
+> **本仓库只提交占位符，不包含可用的远程域名、密钥或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
 
 ## 首次配置（必须）
 
@@ -20,7 +20,7 @@
    cp android/local.properties.example android/local.properties
    # 填 remote.api_base / remote.ws_url；留空则只构建本地版，远程功能关闭
    ```
-2. **小程序云环境**
+2. **小程序 API 地址**
    ```bash
    cp miniprogram/config.example.js miniprogram/config.local.js
    # 填 apiBase，例如 https://api.example.com
@@ -28,12 +28,12 @@
    ```
    小程序使用 wx.request 直连 API；需要在微信后台把 `https://api.example.com` 加入 request 合法域名。
    不配置时小程序会提示「未配置 API 地址」，不会发起请求。
-3. **云端**
+3. **云服务器**
    ```bash
    cp cloud/.env.example cloud/.env
-   # 填 MYSQL_URL / WX_APPID / WX_SECRET / PUBLIC_WSS_URL
+   # 填 SQLITE_URL / WX_APPID / WX_SECRET / PUBLIC_WSS_URL
    ```
-   或在微信云托管控制台配置同名环境变量；缺少 `MYSQL_URL`/`PUBLIC_WSS_URL` 服务不会启动。
+   生产部署使用宿主机 Caddy + Docker + SQLite volume，见 [docs/DEPLOY.md](docs/DEPLOY.md)。
 4. **macOS 签名/公证**
    ```bash
    cp macos/local.env.example macos/local.env
