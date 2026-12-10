@@ -26,30 +26,31 @@
     </view>
     <view wx:for="{{devices}}" wx:key="deviceId" style="margin-top:24rpx;border-top:1rpx solid #2a4056;padding-top:20rpx;">
       <view class="device-name">{{item.name || '电视'}}</view>
-      <view class="badge {{item.online ? '' : 'off'}}" style="margin-top:8rpx;">
-        {{item.online ? '在线' : '离线'}} · {{item.deviceId}}
+      <view class="device-meta">
+        <view class="badge {{item.online ? '' : 'off'}}">
+          {{item.online ? '在线' : '离线'}} · {{item.deviceId}}
+        </view>
+        <view class="unbind-inline" hover-class="unbind-inline-hover"
+              data-id="{{item.deviceId}}" data-name="{{item.name}}"
+              bindtap="unbindDevice">解除绑定</view>
       </view>
       <view class="usage" wx:if="{{item.usage}}">
-        <view>今日亮屏 {{item.usage.screenText}} · 可观看 {{item.usage.unlockedText}}</view>
-        <view>本次开机 {{item.usage.uptimeText}}</view>
+        <view class="usage-main">今日观看总时长 <text class="usage-value">{{item.usage.screenText}}</text></view>
+        <view class="usage-sub">数据更新 {{item.usage.reportedText}}</view>
       </view>
       <view class="pause" wx:if="{{item.pause}}">
         <text>家长临时禁止至 {{item.pause.endText}}，剩余 {{item.pause.remainingText}}</text>
         <text class="unpause" data-id="{{item.deviceId}}" bindtap="cancelPause">解除禁止</text>
       </view>
-      <view class="muted" wx:if="{{item.activeGrant}}">
-        当前授权至 {{item.activeGrant.endText}}，剩余 {{item.activeGrant.remainingText}}
+      <view class="lock-info" wx:elif="{{item.activeGrant}}">
+        下次锁屏 {{item.activeGrant.endText}} · 剩余 {{item.activeGrant.remainingText}}
       </view>
-      <view class="muted" wx:elif="{{!item.pause}}">当前无临时授权</view>
+      <view class="lock-info" wx:else>当前已锁定 · 按允许时段执行</view>
       <view class="actions">
         <button class="btn deny" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="pauseDevice">临时禁止</button>
         <button class="btn allow" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="grantDevice">临时允许</button>
-      </view>
-      <view class="unbind-row">
-        <text class="unbind" data-id="{{item.deviceId}}" data-name="{{item.name}}"
-              bindtap="unbindDevice">解除绑定</text>
       </view>
     </view>
   </view>
@@ -86,4 +87,18 @@
   </view>
 
   <view class="muted">远程授权仅控制 TVGuard 的锁屏策略；电视必须在线。</view>
+
+  <view class="support-card">
+    <view class="support-row">
+      <view class="support-link" bindtap="copySupportEmail">邮件支持</view>
+      <view class="support-hint">遇到问题或建议，欢迎联系作者</view>
+    </view>
+    <block wx:if="{{rewardAvailable}}">
+      <view class="reward-wrap">
+        <reward />
+      </view>
+      <view class="support-note">如果这个工具帮到了你，欢迎「喜欢开发者」支持一下。</view>
+    </block>
+    <view wx:else class="support-note">赞赏入口需要微信基础库 3.17.5 及以上。</view>
+  </view>
 </view>

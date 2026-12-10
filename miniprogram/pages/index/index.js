@@ -1,4 +1,5 @@
 const app = getApp();
+const SUPPORT_EMAIL = 'david0506@qq.com';
 
 function request(path, options = {}) {
   return app.request(path, options);
@@ -17,7 +18,8 @@ Page({
     windowDeviceName: '',
     windows: [],
     windowsLoading: false,
-    windowsError: ''
+    windowsError: '',
+    rewardAvailable: false
   },
 
   onLoad() {
@@ -26,6 +28,8 @@ Page({
       withShareTicket: true,
       menus: ['shareAppMessage', 'shareTimeline']
     });
+    const sdk = String((wx.getSystemInfoSync() || {}).SDKVersion || '0');
+    this.setData({ rewardAvailable: compareVersion(sdk, '3.17.5') >= 0 });
   },
 
   onShow() {
@@ -69,8 +73,6 @@ Page({
         } : null;
         const usage = d.usage ? {
           screenText: formatDurationMs(d.usage.todayScreenMs),
-          unlockedText: formatDurationMs(d.usage.todayUnlockedMs),
-          uptimeText: formatDurationMs(d.usage.uptimeMs),
           reportedText: formatDateTime(d.usage.reportedAt)
         } : null;
         return { ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage };
@@ -274,6 +276,22 @@ Page({
     });
   },
 
+  copySupportEmail() {
+    wx.showModal({
+      title: '邮件支持',
+      content: SUPPORT_EMAIL,
+      confirmText: '复制邮箱',
+      cancelText: '关闭',
+      success: (res) => {
+        if (!res.confirm) return;
+        wx.setClipboardData({
+          data: SUPPORT_EMAIL,
+          success: () => wx.showToast({ title: '邮箱已复制', icon: 'success' })
+        });
+      }
+    });
+  },
+
   unbindDevice(e) {
     const deviceId = e.currentTarget.dataset.id;
     const deviceName = e.currentTarget.dataset.name || '电视';
@@ -440,4 +458,17 @@ function formatDuration(minutes) {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest ? `${hours} 小时 ${rest} 分钟` : `${hours} 小时`;
+}
+
+
+function compareVersion(a, b) {
+  const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || '0').split('.').map((x) => parseInt(x, 10) || 0);
+  const length = Math.max(pa.length, pb.length);
+  for (let i = 0; i < length; i += 1) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
 }

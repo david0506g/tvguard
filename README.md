@@ -162,6 +162,8 @@ miniprogram/           微信小程序
 
 小程序使用 `wx.login` + `wx.request` 直连 `https://api.example.com`；服务端用 `WX_APPID`/`WX_SECRET` 换取 openid。需要在微信后台把该域名加入 request 合法域名。
 
+赞赏使用微信官方 `<reward />` 组件，仅个人小程序可开通；需要先在「开发者助手」开通并绑定贴图号/公众号，不要放个人收款码。
+
 ### 远程安全边界
 
 - 设备令牌和每设备签名密钥存 Android Keystore；
