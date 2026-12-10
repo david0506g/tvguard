@@ -204,13 +204,9 @@ adb shell pm clear com.muyang.tvguard
 
 ```bash
 cp android/local.properties.example android/local.properties
-cp miniprogram/config.example.js miniprogram/config.local.js
 cp macos/local.env.example macos/local.env
-./scripts/setup-miniprogram.sh
+# 小程序 API 地址直接编辑已提交的 miniprogram/config.js（只放公开地址）
 ```
-
-小程序 `config.js` 是由 `config.local.js`（优先）或 `config.example.js` 生成的忽略文件；
-编辑 `config.local.js` 后重新运行 `scripts/setup-miniprogram.sh`。
 
 真实 `WX_SECRET`、keystore 密码不要写进仓库；服务端使用环境变量，生产数据在 SQLite volume。
 
