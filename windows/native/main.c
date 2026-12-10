@@ -697,7 +697,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
             50, 668, 780, 190, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.6 · 安装助手 v1.4 · 安装后请设置密码并检查权限",
+            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.4 · 安装后请设置密码并检查权限",
             30, 875, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);

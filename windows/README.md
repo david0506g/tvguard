@@ -1,4 +1,4 @@
-# TVGuard Windows 安装助手（原生 Win32）
+# TVGuard Windows 安装助手 v1.4（原生 Win32）
 
 Windows x64 原生程序，不再使用 Electron，因此不需要 300MB 运行时。
 
@@ -7,11 +7,11 @@ Windows x64 原生程序，不再使用 Electron，因此不需要 300MB 运行�
 ```text
 TVGuardInstaller.exe      根目录唯一 exe，原生 Win32 程序
 runtime\adb\              adb.exe + Windows DLL
-runtime\TVGuard-2.1.4.apk 电视端安装包
+runtime\adb\               adb.exe + Windows DLL（不内置 APK）
 docs\README.txt           本说明
 ```
 
-整个目录约 22MB，解压后直接双击 `TVGuardInstaller.exe`。
+解压后直接双击 `TVGuardInstaller.exe`。安装时在线下载 Gitee 最新 APK，不内置 APK。
 
 ## 使用
 
@@ -23,9 +23,8 @@ docs\README.txt           本说明
 6. 点「连接并安装」；
 7. 电视弹出调试授权时，用遥控器允许；
 8. 程序安装 APK，执行所选权限（通知、相机、电池、悬浮窗、WRITE_SECURE_SETTINGS、通知监听、无障碍），并启动电视端；
-   - 默认每次安装会请求 Gitee 最新 Release，下载并校验 SHA-256 后安装；
-   - 网络失败或已是最新时使用内置 APK；
-   - 也可以点“选择本地 APK”直接安装本地文件；
+   - 默认每次安装会请求 Gitee 最新 Release，按版本号选择最新版，下载并校验 SHA-256 后安装；
+   - 不内置 APK，网络不可用时无法在线安装；也可以点“选择本地 APK”直接安装本地文件；
 9. 最后在电视上设置密码、启用无障碍。
 
 ## 重新编译 exe
@@ -45,6 +44,7 @@ ZIG_GLOBAL_CACHE_DIR=/tmp/zig-cache ZIG_LOCAL_CACHE_DIR=/tmp/zig-cache-local \
 ## 说明
 
 - 原生 Win32，不需要 Electron、Node、Android SDK 或额外 ADB。
+- 安装时设置 `ADB_MDNS=0`，避免部分 Windows adb 的 mDNS 异常。
 - 用 IP 网络 ADB；不需要 USB 驱动。
 - 只接受 IP/端口，不接受任意 ADB 命令。
 - 未做代码签名，Windows SmartScreen 可能提示。
