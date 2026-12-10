@@ -5,6 +5,7 @@
 #include <commctrl.h>
 #include <commdlg.h>
 #include <winhttp.h>
+#include <urlmon.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -394,8 +395,17 @@ static BOOL download_http(const wchar_t *url, const wchar_t *dest) {
         post_log(L"下载地址解析失败。");
         return FALSE;
     }
-    HINTERNET session = WinHttpOpen(L"TVGuardInstaller/1.5",
-        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+#ifndef WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+#define WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY 4
+#endif
+    HINTERNET session = WinHttpOpen(L"TVGuardInstaller/1.6",
+        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) {
+        session = WinHttpOpen(L"TVGuardInstaller/1.6",
+            WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    }
     if (!session) {
         post_log(L"无法初始化 WinHTTP。");
         return FALSE;
@@ -507,6 +517,15 @@ static BOOL download_http(const wchar_t *url, const wchar_t *dest) {
     return TRUE;
 }
 
+static BOOL urlmon_download(const wchar_t *url, const wchar_t *dest) {
+    HRESULT hr = URLDownloadToFileW(NULL, url, dest, 0, NULL);
+    if (SUCCEEDED(hr) && file_exists(dest)) {
+        return TRUE;
+    }
+    DeleteFileW(dest);
+    return FALSE;
+}
+
 static BOOL curl_download(const wchar_t *url, const wchar_t *dest) {
     wchar_t sys[MAX_PATH];
     if (!GetSystemDirectoryW(sys, MAX_PATH)) return FALSE;
@@ -592,7 +611,24 @@ static BOOL resolve_latest_apk(wchar_t *out, size_t cap) {
             post_log(L"无法准备兼容下载脚本。");
             return FALSE;
         }
-        post_log(L"直接下载失败，改用浏览器兼容下载…");
+        post_log(L"直接下载失败，改用系统代理下载…");
+        if (urlmon_download(apk_url, dest)) {
+            if (!g_ps_download[0] && !prepare_scripts()) {
+                post_log(L"无法准备校验脚本。");
+                return FALSE;
+            }
+            _snwprintf(args, 8192, L"-ShaUrl \"%s\" -OutFile \"%s\"", sha_url, dest);
+            args[8191] = L'\0';
+            code = run_powershell(g_ps_download, args, output, 8192);
+            if (code == 0 && file_exists(dest)) {
+                wcscpy(out, dest);
+                post_log(L"最新 APK 已下载并校验。");
+                return TRUE;
+            }
+            DeleteFileW(dest);
+            post_log(L"系统代理下载的 APK 校验失败。");
+        }
+        post_log(L"改用浏览器兼容下载…");
         _snwprintf(args, 8192, L"-ApkUrl \"%s\" -ShaUrl \"%s\" -OutFile \"%s\"",
             apk_url, sha_url, dest);
         args[8191] = L'\0';
@@ -839,7 +875,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (app_icon) SendMessageW(g_logo, STM_SETIMAGE, IMAGE_ICON, (LPARAM)app_icon);
 
         g_title = make_static(hwnd, L"护苗屏锁安装助手", 92, 10, 540, 40, SS_LEFT);
-        g_subtitle = make_static(hwnd, L"安装助手 v1.5 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
+        g_subtitle = make_static(hwnd, L"安装助手 v1.6 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
         g_version = make_static(hwnd, L"护苗屏锁 2.1.12", 650, 22, 180, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 90, 720, 24, SS_LEFT);
@@ -910,7 +946,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
             50, 550, 780, 94, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.5 · 安装后请设置密码并检查权限",
+            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.6 · 安装后请设置密码并检查权限",
             30, 660, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);

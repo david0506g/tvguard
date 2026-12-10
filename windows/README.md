@@ -1,4 +1,4 @@
-# TVGuard Windows 安装助手 v1.5（原生 Win32）
+# TVGuard Windows 安装助手 v1.6（原生 Win32）
 
 Windows x64 原生程序，不再使用 Electron，因此不需要 300MB 运行时。
 
@@ -11,7 +11,7 @@ runtime\adb\               adb.exe + Windows DLL（不内置 APK）
 docs\README.txt           本说明
 ```
 
-解压后直接双击 `TVGuardInstaller.exe`。窗口按 880×680 紧凑布局并带 TVGuard 图标。安装时在线下载 Gitee 最新 APK，不内置 APK，状态栏和日志显示下载百分比。
+解压后直接双击 `TVGuardInstaller.exe`。窗口按 880×680 紧凑布局并带 TVGuard 图标。安装时在线下载 Gitee 最新 APK，不内置 APK，状态栏和日志显示下载百分比；系统代理环境下自动走 WinINet 回退。
 
 ## 使用
 
