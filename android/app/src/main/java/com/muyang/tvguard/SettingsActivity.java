@@ -305,7 +305,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         FrameLayout root = new FrameLayout(this);
         root.setBackground(Ui.background(this));
 
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = new SafeScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
