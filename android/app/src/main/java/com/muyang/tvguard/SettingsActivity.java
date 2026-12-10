@@ -314,7 +314,7 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         root.addView(scroll, scrollLp);
 
         LinearLayout content = Ui.vertical(this);
-        content.setPadding(Ui.dp(this, 72), Ui.dp(this, 32), Ui.dp(this, 72), Ui.dp(this, 56));
+        content.setPadding(Ui.dp(this, 72), Ui.dp(this, 32), Ui.dp(this, 72), Ui.dp(this, 120));
         scroll.addView(content, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
@@ -329,6 +329,8 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         addScheduleCard(content, policy);
         addGuardCard(content);
         addAboutCard(content, policy);
+        // Extra bottom breathing room for TV overscan and D-pad focus scrolling.
+        content.addView(Ui.spacer(this, 32));
         if (remoteFocus != null) {
             initialFocus = remoteFocus;
         }
@@ -1103,7 +1105,8 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
 
         boolean battery = isIgnoringBattery();
         addPermissionRow(card, "电池优化白名单",
-                battery ? "已忽略电池优化" : "未加入白名单，待机后可能限制后台",
+                battery ? "已忽略电池优化"
+                        : "未加入白名单，待机后可能限制后台\n没有系统页面时，请用 ADB 加入白名单",
                 battery, "加入电池白名单", this::requestIgnoreBattery);
 
         boolean notifications = notificationsEnabled();
@@ -1170,12 +1173,19 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
     }
 
     private void requestIgnoreBattery() {
+        Toast.makeText(this, "正在打开电池优化设置；如页面不可用，请用 ADB 加入白名单",
+                Toast.LENGTH_LONG).show();
         try {
             Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                     Uri.parse("package:" + getPackageName()));
             openSystemScreen(intent);
         } catch (Exception e) {
-            openSystemScreen(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            try {
+                openSystemScreen(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception ignored) {
+                openSystemScreen(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+            }
         }
     }
 
@@ -1203,6 +1213,8 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
             try {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName())));
+                Toast.makeText(this, "系统没有提供该设置页面，已打开应用详情",
+                        Toast.LENGTH_LONG).show();
             } catch (Exception ignored) {
                 Toast.makeText(this, "系统没有提供该设置页面", Toast.LENGTH_LONG).show();
             }
