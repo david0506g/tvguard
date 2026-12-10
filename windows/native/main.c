@@ -875,7 +875,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (app_icon) SendMessageW(g_logo, STM_SETIMAGE, IMAGE_ICON, (LPARAM)app_icon);
 
         g_title = make_static(hwnd, L"护苗屏锁安装助手", 92, 10, 540, 40, SS_LEFT);
-        g_subtitle = make_static(hwnd, L"安装助手 v1.6 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
+        g_subtitle = make_static(hwnd, L"安装助手 v1.7 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
         g_version = make_static(hwnd, L"护苗屏锁 2.1.12", 650, 22, 180, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 90, 720, 24, SS_LEFT);
@@ -884,45 +884,45 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             L"· 设置 → 关于 → 产品型号，连续点击 7 次进入开发者模式。\r\n"
             L"· 开发者选项 → ADB 调试 / 网络调试，打开。\r\n"
             L"· 电视弹出「允许 USB 调试」时，用遥控器选择允许。",
-            50, 114, 780, 70, SS_LEFT);
+            50, 114, 780, 88, SS_LEFT);
 
-        g_section2 = make_static(hwnd, L"2  连接并安装", 50, 208, 720, 24, SS_LEFT);
-        g_ip_label = make_static(hwnd, L"电视 IP", 50, 236, 100, 22, SS_LEFT);
+        g_section2 = make_static(hwnd, L"2  连接并安装", 50, 224, 720, 24, SS_LEFT);
+        g_ip_label = make_static(hwnd, L"电视 IP", 50, 248, 100, 22, SS_LEFT);
         g_ip = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-            50, 258, 280, 30, hwnd, (HMENU)ID_IP, g_instance, NULL);
-        g_port_label = make_static(hwnd, L"端口", 350, 236, 60, 22, SS_LEFT);
+            50, 268, 280, 30, hwnd, (HMENU)ID_IP, g_instance, NULL);
+        g_port_label = make_static(hwnd, L"端口", 350, 248, 60, 22, SS_LEFT);
         g_port = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"5555",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_NUMBER,
-            350, 258, 90, 30, hwnd, (HMENU)ID_PORT, g_instance, NULL);
+            350, 268, 90, 30, hwnd, (HMENU)ID_PORT, g_instance, NULL);
         g_install = CreateWindowExW(0, L"BUTTON", L"连接并安装",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-            460, 252, 230, 42, hwnd, (HMENU)ID_INSTALL, g_instance, NULL);
-        g_status = make_static(hwnd, L"等待开始", 50, 302, 760, 22, SS_LEFT);
+            460, 262, 230, 42, hwnd, (HMENU)ID_INSTALL, g_instance, NULL);
+        g_status = make_static(hwnd, L"等待开始", 50, 308, 760, 22, SS_LEFT);
 
-        g_section3 = make_static(hwnd, L"3  安装源与额外权限", 50, 350, 720, 24, SS_LEFT);
+        g_section3 = make_static(hwnd, L"3  安装源与额外权限", 50, 356, 720, 24, SS_LEFT);
         g_pick_apk = CreateWindowExW(0, L"BUTTON", L"选择本地 APK",
             WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            50, 378, 150, 28, hwnd, (HMENU)ID_PICK_APK, g_instance, NULL);
+            50, 382, 150, 28, hwnd, (HMENU)ID_PICK_APK, g_instance, NULL);
         g_apk_label = make_static(hwnd,
             L"默认：安装时自动下载 Gitee 最新版",
-            215, 382, 610, 22, SS_LEFT);
+            215, 386, 610, 22, SS_LEFT);
         g_latest_label = make_static(hwnd,
             L"Gitee 最新版：安装时自动请求；也可选择本地 APK",
-            50, 408, 780, 22, SS_LEFT);
+            50, 410, 780, 22, SS_LEFT);
 
         g_opt_notify = CreateWindowExW(0, L"BUTTON", L"通知权限",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            50, 434, 140, 22, hwnd, (HMENU)ID_OPT_NOTIFY, g_instance, NULL);
+            50, 436, 140, 22, hwnd, (HMENU)ID_OPT_NOTIFY, g_instance, NULL);
         g_opt_camera = CreateWindowExW(0, L"BUTTON", L"相机（人脸）",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            200, 434, 150, 22, hwnd, (HMENU)ID_OPT_CAMERA, g_instance, NULL);
+            200, 436, 150, 22, hwnd, (HMENU)ID_OPT_CAMERA, g_instance, NULL);
         g_opt_battery = CreateWindowExW(0, L"BUTTON", L"电池 / 后台保活",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            360, 434, 160, 22, hwnd, (HMENU)ID_OPT_BATTERY, g_instance, NULL);
+            360, 436, 160, 22, hwnd, (HMENU)ID_OPT_BATTERY, g_instance, NULL);
         g_opt_overlay = CreateWindowExW(0, L"BUTTON", L"悬浮窗 / 受限设置",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            530, 434, 180, 22, hwnd, (HMENU)ID_OPT_OVERLAY, g_instance, NULL);
+            530, 436, 180, 22, hwnd, (HMENU)ID_OPT_OVERLAY, g_instance, NULL);
         g_opt_secure = CreateWindowExW(0, L"BUTTON", L"WRITE_SECURE_SETTINGS",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
             50, 462, 220, 22, hwnd, (HMENU)ID_OPT_SECURE, g_instance, NULL);
@@ -940,14 +940,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         SendMessageW(g_opt_listener, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(g_opt_access, BM_SETCHECK, BST_CHECKED, 0);
 
-        g_section4 = make_static(hwnd, L"4  安装日志", 50, 526, 720, 24, SS_LEFT);
+        g_section4 = make_static(hwnd, L"4  安装日志", 50, 520, 720, 24, SS_LEFT);
         g_log = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT",
             L"准备就绪。可自动检查 Gitee 最新版，或选择本地 APK。",
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
-            50, 550, 780, 94, hwnd, (HMENU)ID_LOG, g_instance, NULL);
+            50, 544, 780, 86, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.6 · 安装后请设置密码并检查权限",
-            30, 660, 820, 20, SS_LEFT);
+            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.7 · 安装后请设置密码并检查权限",
+            30, 652, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
         SendMessageW(g_subtitle, WM_SETFONT, (WPARAM)g_small_font, TRUE);
@@ -1079,10 +1079,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         RECT client;
         GetClientRect(hwnd, &client);
         FillRect(dc, &client, g_bg_brush);
-        RECT card1 = {28, 82, 852, 192};
-        RECT card2 = {28, 200, 852, 334};
-        RECT card3 = {28, 342, 852, 510};
-        RECT card4 = {28, 518, 852, 650};
+        RECT card1 = {28, 82, 852, 212};
+        RECT card2 = {28, 218, 852, 342};
+        RECT card3 = {28, 350, 852, 506};
+        RECT card4 = {28, 514, 852, 642};
         draw_card(dc, &card1);
         draw_card(dc, &card2);
         draw_card(dc, &card3);
