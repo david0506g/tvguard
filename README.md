@@ -1,14 +1,14 @@
-# 护苗屏锁 TVGuard 2.1.7
+# 护苗屏锁 TVGuard 2.1.8
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
 - 包名：`com.muyang.tvguard`
-- 版本：`2.1.7 (21)`
+- 版本：`2.1.8 (22)`
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`android/dist/TVGuard-2.1.7.apk`
-- APK SHA-256：`e1e4f3edb3c83f2b4d1cdaeda4282d0d135241be4c201c997f06b27cc0adf714`
-- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.7)
+- APK：`android/dist/TVGuard-2.1.8.apk`
+- APK SHA-256：`56535eec24a6a8d930406851ac32179072b81e6b7b4eb6220e66f630a3b9c2f7`
+- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.8)
 - 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
 > **本仓库只提交占位符，不包含可用的远程域名、密钥或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
