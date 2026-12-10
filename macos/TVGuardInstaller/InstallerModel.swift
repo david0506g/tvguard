@@ -352,15 +352,63 @@ final class InstallerModel: ObservableObject {
             }
             try? fm.removeItem(at: target)
         }
-        setStatus("下载最新 APK")
+
         appendLog("正在下载 \(info.version)…")
-        guard let data = try? Data(contentsOf: info.apkURL),
-              let expected = expectedSHA(info.shaURL),
-              sha256Hex(data) == expected else {
+        setStatus("下载最新 APK 0%")
+        let delegate = DownloadDelegate()
+        var lastPercent = -1
+        var lastLoggedPercent = -1
+        var lastLoggedMB = -1
+        delegate.onProgress = { [weak self] written, expected in
+            guard let self else { return }
+            if expected > 0 {
+                let percent = min(100, max(0, Int((Double(written) / Double(expected)) * 100)))
+                if percent != lastPercent {
+                    lastPercent = percent
+                    self.setStatus("下载最新 APK \(percent)%")
+                }
+                if percent / 10 != lastLoggedPercent / 10 {
+                    lastLoggedPercent = percent
+                    self.appendLog("下载进度：\(percent)%")
+                }
+            } else {
+                let mb = Int(written / (1024 * 1024))
+                if mb / 5 != lastLoggedMB / 5 {
+                    lastLoggedMB = mb
+                    self.appendLog("已下载 \(mb) MB")
+                }
+            }
+        }
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 60
+        config.timeoutIntervalForResource = 300
+        let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+        let task = session.downloadTask(with: info.apkURL)
+        task.resume()
+        let finished = delegate.wait(timeout: 300)
+        if !finished {
+            task.cancel()
+            session.invalidateAndCancel()
+            appendLog("下载超时。")
+            return nil
+        }
+        session.finishTasksAndInvalidate()
+        if let error = delegate.error {
+            appendLog("下载失败：\(error.localizedDescription)")
+            return nil
+        }
+        guard let data = delegate.data else {
+            appendLog("下载失败：没有收到 APK 数据。")
+            return nil
+        }
+        setStatus("校验 APK")
+        guard let expected = expectedSHA(info.shaURL), sha256Hex(data) == expected else {
+            appendLog("APK SHA-256 校验失败。")
             return nil
         }
         do {
             try data.write(to: target, options: .atomic)
+            appendLog("下载完成，SHA-256 校验通过。")
             return target
         } catch {
             appendLog("写入 APK 失败：\(error.localizedDescription)")
@@ -602,4 +650,32 @@ final class InstallerModel: ObservableObject {
         appendLog("✗ " + message)
         finish(status: "失败")
     }
+
+
+private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate {
+    var onProgress: ((Int64, Int64) -> Void)?
+    var data: Data?
+    var error: Error?
+    private let semaphore = DispatchSemaphore(value: 0)
+
+    func wait(timeout: TimeInterval) -> Bool {
+        semaphore.wait(timeout: .now() + timeout) == .success
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        onProgress?(totalBytesWritten, totalBytesExpectedToWrite)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        data = try? Data(contentsOf: location)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        self.error = error
+        semaphore.signal()
+    }
+}
 }

@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <winhttp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -24,12 +25,14 @@
 #define ID_OPT_SECURE 1105
 #define ID_OPT_LISTENER 1106
 #define ID_OPT_ACCESS 1107
+#define IDI_APP 200
 #define WM_APP_LOG (WM_APP + 11)
 #define WM_APP_STATUS (WM_APP + 12)
 #define WM_APP_DONE (WM_APP + 13)
+#define WM_APP_PROGRESS (WM_APP + 14)
 
 static HINSTANCE g_instance;
-static HWND g_hwnd, g_ip, g_port, g_install, g_log, g_status;
+static HWND g_hwnd, g_ip, g_port, g_install, g_log, g_status, g_logo;
 static HWND g_title, g_subtitle, g_version, g_section1, g_section2, g_section3, g_section4;
 static HWND g_help, g_footer, g_ip_label, g_port_label, g_log_label;
 static HWND g_pick_apk, g_apk_label, g_latest_label;
@@ -88,6 +91,7 @@ static wchar_t g_selected_apk[MAX_PATH];
 static wchar_t g_temp_dir[MAX_PATH];
 static wchar_t g_ps_check[MAX_PATH];
 static wchar_t g_ps_download[MAX_PATH];
+static wchar_t g_ps_fallback[MAX_PATH];
 
 typedef struct {
     wchar_t target[320];
@@ -110,6 +114,10 @@ static void post_log(const wchar_t *fmt, ...) {
 
 static void post_status(int id) {
     if (g_hwnd) PostMessageW(g_hwnd, WM_APP_STATUS, id, 0);
+}
+
+static void post_progress(int percent) {
+    if (g_hwnd) PostMessageW(g_hwnd, WM_APP_PROGRESS, (WPARAM)percent, 0);
 }
 
 static void join_path(wchar_t *out, size_t cap, const wchar_t *dir, const wchar_t *file) {
@@ -239,12 +247,26 @@ static const char *PS_CHECK =
     "if (-not $apk -or -not $sha) { exit 2 }\r\n"
     "Write-Output ($rel.tag_name + '|' + $apk.browser_download_url + '|' + $sha.browser_download_url)\r\n";
 
-static const char *PS_DOWNLOAD =
+static const char *PS_VERIFY =
+    "param([string]$ShaUrl,[string]$OutFile)\r\n"
+    "$ErrorActionPreference='Stop'\r\n"
+    "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\r\n"
+    "$sha=(Invoke-WebRequest -UseBasicParsing -Uri $ShaUrl).Content\r\n"
+    "if ($sha -is [byte[]]) { $sha=[Text.Encoding]::UTF8.GetString($sha) }\r\n"
+    "$sha=$sha.Trim([char]0xFEFF,[char]0x20,[char]0x0D,[char]0x0A)\r\n"
+    "$expected=($sha -split '\\s+')[0].ToLower()\r\n"
+    "$actual=(Get-FileHash -Algorithm SHA256 -Path $OutFile).Hash.ToLower()\r\n"
+    "if ($actual -ne $expected) { Remove-Item $OutFile; exit 2 }\r\n";
+
+static const char *PS_FALLBACK =
     "param([string]$ApkUrl,[string]$ShaUrl,[string]$OutFile)\r\n"
     "$ErrorActionPreference='Stop'\r\n"
     "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12\r\n"
-    "Invoke-WebRequest -UseBasicParsing -Uri $ApkUrl -OutFile $OutFile\r\n"
-    "$sha=(Invoke-WebRequest -UseBasicParsing -Uri $ShaUrl).Content\r\n"
+    "$ua='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'\r\n"
+    "Invoke-WebRequest -UseBasicParsing -MaximumRedirection 10 -UserAgent $ua -Uri $ApkUrl -OutFile $OutFile\r\n"
+    "$sha=(Invoke-WebRequest -UseBasicParsing -MaximumRedirection 10 -UserAgent $ua -Uri $ShaUrl).Content\r\n"
+    "if ($sha -is [byte[]]) { $sha=[Text.Encoding]::UTF8.GetString($sha) }\r\n"
+    "$sha=$sha.Trim([char]0xFEFF,[char]0x20,[char]0x0D,[char]0x0A)\r\n"
     "$expected=($sha -split '\\s+')[0].ToLower()\r\n"
     "$actual=(Get-FileHash -Algorithm SHA256 -Path $OutFile).Hash.ToLower()\r\n"
     "if ($actual -ne $expected) { Remove-Item $OutFile; exit 2 }\r\n";
@@ -266,8 +288,11 @@ static BOOL prepare_scripts(void) {
     join_path(g_temp_dir, MAX_PATH, temp, L"TVGuard");
     CreateDirectoryW(g_temp_dir, NULL);
     join_path(g_ps_check, MAX_PATH, g_temp_dir, L"check-latest.ps1");
-    join_path(g_ps_download, MAX_PATH, g_temp_dir, L"download-apk.ps1");
-    return write_ascii_file(g_ps_check, PS_CHECK) && write_ascii_file(g_ps_download, PS_DOWNLOAD);
+    join_path(g_ps_download, MAX_PATH, g_temp_dir, L"verify-apk.ps1");
+    join_path(g_ps_fallback, MAX_PATH, g_temp_dir, L"fallback-apk.ps1");
+    return write_ascii_file(g_ps_check, PS_CHECK)
+        && write_ascii_file(g_ps_download, PS_VERIFY)
+        && write_ascii_file(g_ps_fallback, PS_FALLBACK);
 }
 
 static int run_process_capture(const wchar_t *cmdline, const wchar_t *cwd,
@@ -358,6 +383,153 @@ static int version_compare(const wchar_t *a, const wchar_t *b) {
     return 0;
 }
 
+static BOOL download_http(const wchar_t *url, const wchar_t *dest) {
+    URL_COMPONENTS uc;
+    ZeroMemory(&uc, sizeof(uc));
+    uc.dwStructSize = sizeof(uc);
+    uc.dwHostNameLength = (DWORD)-1;
+    uc.dwUrlPathLength = (DWORD)-1;
+    uc.dwExtraInfoLength = (DWORD)-1;
+    if (!WinHttpCrackUrl(url, 0, 0, &uc)) {
+        post_log(L"下载地址解析失败。");
+        return FALSE;
+    }
+    HINTERNET session = WinHttpOpen(L"TVGuardInstaller/1.5",
+        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) {
+        post_log(L"无法初始化 WinHTTP。");
+        return FALSE;
+    }
+    HINTERNET connect = WinHttpConnect(session, uc.lpszHostName, uc.nPort, 0);
+    if (!connect) {
+        WinHttpCloseHandle(session);
+        post_log(L"无法连接下载服务器。");
+        return FALSE;
+    }
+    DWORD flags = uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
+    const wchar_t *path = (uc.lpszUrlPath && *uc.lpszUrlPath) ? uc.lpszUrlPath : L"/";
+    HINTERNET request = WinHttpOpenRequest(connect, L"GET", path, NULL,
+        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
+    if (!request) {
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+        post_log(L"无法创建下载请求。");
+        return FALSE;
+    }
+    DWORD redirect = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+    WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &redirect, sizeof(redirect));
+    const wchar_t *ua = L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        L"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+    WinHttpAddRequestHeaders(request, ua, -1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+    WinHttpAddRequestHeaders(request, L"Accept: application/octet-stream,*/*", -1,
+        WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+    WinHttpAddRequestHeaders(request,
+        L"Referer: https://gitee.com/david0506/tvguard/releases", -1,
+        WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
+    BOOL ok = WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+        WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
+        && WinHttpReceiveResponse(request, NULL);
+    DWORD status = 0;
+    DWORD status_size = sizeof(status);
+    if (ok) {
+        ok = WinHttpQueryHeaders(request,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            WINHTTP_HEADER_NAME_BY_INDEX, &status, &status_size, WINHTTP_NO_HEADER_INDEX)
+            && status == 200;
+    }
+    if (!ok) {
+        post_log(L"下载失败：HTTP %lu", (unsigned long)status);
+        WinHttpCloseHandle(request);
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+        return FALSE;
+    }
+    DWORD total = 0;
+    DWORD total_size = sizeof(total);
+    WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+        WINHTTP_HEADER_NAME_BY_INDEX, &total, &total_size, WINHTTP_NO_HEADER_INDEX);
+
+    HANDLE file = CreateFileW(dest, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE) {
+        post_log(L"无法写入 APK 临时文件。");
+        WinHttpCloseHandle(request);
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+        return FALSE;
+    }
+
+    BYTE buffer[65536];
+    unsigned long long received = 0;
+    int lastPercent = -1;
+    int lastLoggedPercent = -1;
+    while (ok) {
+        DWORD available = 0;
+        if (!WinHttpQueryDataAvailable(request, &available)) {
+            ok = FALSE;
+            break;
+        }
+        if (available == 0) break;
+        DWORD want = available > sizeof(buffer) ? (DWORD)sizeof(buffer) : available;
+        DWORD got = 0;
+        if (!WinHttpReadData(request, buffer, want, &got) || got == 0) {
+            ok = FALSE;
+            break;
+        }
+        DWORD written = 0;
+        if (!WriteFile(file, buffer, got, &written, NULL) || written != got) {
+            ok = FALSE;
+            break;
+        }
+        received += got;
+        if (total > 0) {
+            int percent = (int)((received * 100) / total);
+            if (percent > 100) percent = 100;
+            if (percent != lastPercent) {
+                lastPercent = percent;
+                post_progress(percent);
+                if (percent / 10 != lastLoggedPercent / 10) {
+                    lastLoggedPercent = percent;
+                    post_log(L"下载进度：%d%%", percent);
+                }
+            }
+        }
+    }
+    CloseHandle(file);
+    WinHttpCloseHandle(request);
+    WinHttpCloseHandle(connect);
+    WinHttpCloseHandle(session);
+    if (!ok || received == 0) {
+        DeleteFileW(dest);
+        post_log(L"下载中断。");
+        return FALSE;
+    }
+    return TRUE;
+}
+
+static BOOL curl_download(const wchar_t *url, const wchar_t *dest) {
+    wchar_t sys[MAX_PATH];
+    if (!GetSystemDirectoryW(sys, MAX_PATH)) return FALSE;
+    wchar_t curl[MAX_PATH];
+    join_path(curl, MAX_PATH, sys, L"curl.exe");
+    if (!file_exists(curl)) return FALSE;
+    wchar_t command[16384];
+    _snwprintf(command, 16384,
+        L"\"%s\" -L --fail --silent --show-error --retry 2 --connect-timeout 20 "
+        L"-A \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        L"(KHTML, like Gecko) Chrome/120.0 Safari/537.36\" -o \"%s\" \"%s\"",
+        curl, dest, url);
+    command[16383] = L'\0';
+    wchar_t output[4096];
+    int code = run_process_capture(command, g_temp_dir, output, 4096);
+    if (code != 0) {
+        if (output[0]) post_log(L"curl: %s", output);
+        DeleteFileW(dest);
+        return FALSE;
+    }
+    return file_exists(dest);
+}
+
 static void pick_apk(HWND hwnd) {
     OPENFILENAMEW ofn;
     wchar_t file[MAX_PATH];
@@ -412,18 +584,52 @@ static BOOL resolve_latest_apk(wchar_t *out, size_t cap) {
     join_path(dest, MAX_PATH, g_temp_dir, L"TVGuard-latest.apk");
     DeleteFileW(dest);
     wchar_t args[8192];
-    _snwprintf(args, 8192, L"-ApkUrl \"%s\" -ShaUrl \"%s\" -OutFile \"%s\"",
-        apk_url, sha_url, dest);
-    args[8191] = L'\0';
     post_log(L"正在下载 %s…", tag);
-    code = run_powershell(g_ps_download, args, output, 8192);
-    if (code == 0 && file_exists(dest)) {
-        wcscpy(out, dest);
-        post_log(L"最新 APK 已下载并校验。");
-        return TRUE;
+    BOOL downloaded = download_http(apk_url, dest);
+    if (!downloaded) {
+        DeleteFileW(dest);
+        if (!g_ps_fallback[0] && !prepare_scripts()) {
+            post_log(L"无法准备兼容下载脚本。");
+            return FALSE;
+        }
+        post_log(L"直接下载失败，改用浏览器兼容下载…");
+        _snwprintf(args, 8192, L"-ApkUrl \"%s\" -ShaUrl \"%s\" -OutFile \"%s\"",
+            apk_url, sha_url, dest);
+        args[8191] = L'\0';
+        code = run_powershell(g_ps_fallback, args, output, 8192);
+        if (code != 0 || !file_exists(dest)) {
+            DeleteFileW(dest);
+            post_log(L"PowerShell 下载失败，尝试系统 curl…");
+            if (!curl_download(apk_url, dest)) {
+                post_log(L"下载失败；安装助手需要联网下载 APK。");
+                return FALSE;
+            }
+            if (!g_ps_download[0] && !prepare_scripts()) {
+                post_log(L"无法准备校验脚本。");
+                return FALSE;
+            }
+            _snwprintf(args, 8192, L"-ShaUrl \"%s\" -OutFile \"%s\"", sha_url, dest);
+            args[8191] = L'\0';
+            code = run_powershell(g_ps_download, args, output, 8192);
+            if (code != 0 || !file_exists(dest)) {
+                post_log(L"APK 校验失败；安装助手需要联网下载 APK。");
+                return FALSE;
+            }
+        }
+        downloaded = TRUE;
+    } else {
+        _snwprintf(args, 8192, L"-ShaUrl \"%s\" -OutFile \"%s\"", sha_url, dest);
+        args[8191] = L'\0';
+        post_log(L"下载完成，正在校验 SHA-256…");
+        code = run_powershell(g_ps_download, args, output, 8192);
+        if (code != 0 || !file_exists(dest)) {
+            post_log(L"APK 校验失败；安装助手需要联网下载 APK。");
+            return FALSE;
+        }
     }
-    post_log(L"下载或校验失败；安装助手需要联网下载 APK。");
-    return FALSE;
+    wcscpy(out, dest);
+    post_log(L"最新 APK 已下载并校验。");
+    return TRUE;
 }
 
 static BOOL is_checked(HWND h) {
@@ -625,64 +831,71 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, FIXED_PITCH, L"Consolas");
 
-        g_title = make_static(hwnd, L"护苗屏锁安装助手", 98, 22, 540, 42, SS_LEFT);
-        g_subtitle = make_static(hwnd, L"安装助手 v1.4 · 在线更新 / 本地 APK / 可选权限", 100, 66, 540, 22, SS_LEFT);
-        g_version = make_static(hwnd, L"护苗屏锁 2.1.6", 680, 32, 170, 22, SS_RIGHT);
+        HICON app_icon = (HICON)LoadImageW(g_instance, MAKEINTRESOURCEW(IDI_APP),
+            IMAGE_ICON, 48, 48, LR_DEFAULTCOLOR);
+        g_logo = CreateWindowExW(0, L"STATIC", L"",
+            WS_CHILD | WS_VISIBLE | SS_ICON,
+            30, 16, 48, 48, hwnd, NULL, g_instance, NULL);
+        if (app_icon) SendMessageW(g_logo, STM_SETIMAGE, IMAGE_ICON, (LPARAM)app_icon);
 
-        g_section1 = make_static(hwnd, L"1  准备电视", 50, 130, 720, 24, SS_LEFT);
+        g_title = make_static(hwnd, L"护苗屏锁安装助手", 92, 10, 540, 40, SS_LEFT);
+        g_subtitle = make_static(hwnd, L"安装助手 v1.5 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
+        g_version = make_static(hwnd, L"护苗屏锁 2.1.12", 650, 22, 180, 22, SS_RIGHT);
+
+        g_section1 = make_static(hwnd, L"1  准备电视", 50, 90, 720, 24, SS_LEFT);
         g_help = make_static(hwnd,
             L"· 电视和电脑连接同一个 Wi-Fi / 局域网。\r\n"
             L"· 设置 → 关于 → 产品型号，连续点击 7 次进入开发者模式。\r\n"
             L"· 开发者选项 → ADB 调试 / 网络调试，打开。\r\n"
             L"· 电视弹出「允许 USB 调试」时，用遥控器选择允许。",
-            50, 160, 780, 104, SS_LEFT);
+            50, 114, 780, 70, SS_LEFT);
 
-        g_section2 = make_static(hwnd, L"2  连接并安装", 50, 305, 720, 24, SS_LEFT);
-        g_ip_label = make_static(hwnd, L"电视 IP", 50, 343, 100, 22, SS_LEFT);
+        g_section2 = make_static(hwnd, L"2  连接并安装", 50, 208, 720, 24, SS_LEFT);
+        g_ip_label = make_static(hwnd, L"电视 IP", 50, 236, 100, 22, SS_LEFT);
         g_ip = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-            50, 368, 280, 34, hwnd, (HMENU)ID_IP, g_instance, NULL);
-        g_port_label = make_static(hwnd, L"端口", 350, 343, 60, 22, SS_LEFT);
+            50, 258, 280, 30, hwnd, (HMENU)ID_IP, g_instance, NULL);
+        g_port_label = make_static(hwnd, L"端口", 350, 236, 60, 22, SS_LEFT);
         g_port = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"5555",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | ES_NUMBER,
-            350, 368, 90, 34, hwnd, (HMENU)ID_PORT, g_instance, NULL);
+            350, 258, 90, 30, hwnd, (HMENU)ID_PORT, g_instance, NULL);
         g_install = CreateWindowExW(0, L"BUTTON", L"连接并安装",
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
-            460, 360, 230, 46, hwnd, (HMENU)ID_INSTALL, g_instance, NULL);
-        g_status = make_static(hwnd, L"等待开始", 50, 416, 760, 24, SS_LEFT);
+            460, 252, 230, 42, hwnd, (HMENU)ID_INSTALL, g_instance, NULL);
+        g_status = make_static(hwnd, L"等待开始", 50, 302, 760, 22, SS_LEFT);
 
-        g_section3 = make_static(hwnd, L"3  安装源与额外权限", 50, 470, 720, 24, SS_LEFT);
+        g_section3 = make_static(hwnd, L"3  安装源与额外权限", 50, 350, 720, 24, SS_LEFT);
         g_pick_apk = CreateWindowExW(0, L"BUTTON", L"选择本地 APK",
             WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            50, 500, 150, 30, hwnd, (HMENU)ID_PICK_APK, g_instance, NULL);
+            50, 378, 150, 28, hwnd, (HMENU)ID_PICK_APK, g_instance, NULL);
         g_apk_label = make_static(hwnd,
             L"默认：安装时自动下载 Gitee 最新版",
-            215, 506, 610, 22, SS_LEFT);
+            215, 382, 610, 22, SS_LEFT);
         g_latest_label = make_static(hwnd,
             L"Gitee 最新版：安装时自动请求；也可选择本地 APK",
-            50, 538, 780, 22, SS_LEFT);
+            50, 408, 780, 22, SS_LEFT);
 
         g_opt_notify = CreateWindowExW(0, L"BUTTON", L"通知权限",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            50, 570, 140, 24, hwnd, (HMENU)ID_OPT_NOTIFY, g_instance, NULL);
+            50, 434, 140, 22, hwnd, (HMENU)ID_OPT_NOTIFY, g_instance, NULL);
         g_opt_camera = CreateWindowExW(0, L"BUTTON", L"相机（人脸）",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            200, 570, 150, 24, hwnd, (HMENU)ID_OPT_CAMERA, g_instance, NULL);
+            200, 434, 150, 22, hwnd, (HMENU)ID_OPT_CAMERA, g_instance, NULL);
         g_opt_battery = CreateWindowExW(0, L"BUTTON", L"电池 / 后台保活",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            360, 570, 160, 24, hwnd, (HMENU)ID_OPT_BATTERY, g_instance, NULL);
+            360, 434, 160, 22, hwnd, (HMENU)ID_OPT_BATTERY, g_instance, NULL);
         g_opt_overlay = CreateWindowExW(0, L"BUTTON", L"悬浮窗 / 受限设置",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            530, 570, 180, 24, hwnd, (HMENU)ID_OPT_OVERLAY, g_instance, NULL);
+            530, 434, 180, 22, hwnd, (HMENU)ID_OPT_OVERLAY, g_instance, NULL);
         g_opt_secure = CreateWindowExW(0, L"BUTTON", L"WRITE_SECURE_SETTINGS",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            50, 600, 220, 24, hwnd, (HMENU)ID_OPT_SECURE, g_instance, NULL);
+            50, 462, 220, 22, hwnd, (HMENU)ID_OPT_SECURE, g_instance, NULL);
         g_opt_listener = CreateWindowExW(0, L"BUTTON", L"通知监听（快速复活）",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            290, 600, 210, 24, hwnd, (HMENU)ID_OPT_LISTENER, g_instance, NULL);
+            290, 462, 210, 22, hwnd, (HMENU)ID_OPT_LISTENER, g_instance, NULL);
         g_opt_access = CreateWindowExW(0, L"BUTTON", L"无障碍（防逃逸看护）",
             WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            520, 600, 200, 24, hwnd, (HMENU)ID_OPT_ACCESS, g_instance, NULL);
+            520, 462, 200, 22, hwnd, (HMENU)ID_OPT_ACCESS, g_instance, NULL);
         SendMessageW(g_opt_notify, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(g_opt_camera, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(g_opt_battery, BM_SETCHECK, BST_CHECKED, 0);
@@ -691,14 +904,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         SendMessageW(g_opt_listener, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(g_opt_access, BM_SETCHECK, BST_CHECKED, 0);
 
-        g_section4 = make_static(hwnd, L"4  安装日志", 50, 640, 720, 24, SS_LEFT);
+        g_section4 = make_static(hwnd, L"4  安装日志", 50, 526, 720, 24, SS_LEFT);
         g_log = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT",
             L"准备就绪。可自动检查 Gitee 最新版，或选择本地 APK。",
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
-            50, 668, 780, 190, hwnd, (HMENU)ID_LOG, g_instance, NULL);
+            50, 550, 780, 94, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.4 · 安装后请设置密码并检查权限",
-            30, 875, 820, 20, SS_LEFT);
+            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.5 · 安装后请设置密码并检查权限",
+            30, 660, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
         SendMessageW(g_subtitle, WM_SETFONT, (WPARAM)g_small_font, TRUE);
@@ -817,7 +1030,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         } else {
             SetTextColor(hdc, C_MUTED);
         }
-        if (ctl == g_title || ctl == g_subtitle || ctl == g_version || ctl == g_footer) {
+        if (ctl == g_title || ctl == g_subtitle || ctl == g_version || ctl == g_footer || ctl == g_logo) {
             SetBkColor(hdc, C_BG);
             return (LRESULT)g_bg_brush;
         }
@@ -830,21 +1043,20 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         RECT client;
         GetClientRect(hwnd, &client);
         FillRect(dc, &client, g_bg_brush);
-        RECT card1 = {28, 112, 852, 280};
-        RECT card2 = {28, 289, 852, 449};
-        RECT card3 = {28, 458, 852, 630};
-        RECT card4 = {28, 640, 852, 868};
+        RECT card1 = {28, 82, 852, 192};
+        RECT card2 = {28, 200, 852, 334};
+        RECT card3 = {28, 342, 852, 510};
+        RECT card4 = {28, 518, 852, 650};
         draw_card(dc, &card1);
         draw_card(dc, &card2);
         draw_card(dc, &card3);
         draw_card(dc, &card4);
         HPEN line = CreatePen(PS_SOLID, 1, C_BORDER);
         HGDIOBJ old = SelectObject(dc, line);
-        MoveToEx(dc, 28, 100, NULL);
-        LineTo(dc, 852, 100);
+        MoveToEx(dc, 28, 78, NULL);
+        LineTo(dc, 852, 78);
         SelectObject(dc, old);
         DeleteObject(line);
-        draw_logo(dc);
         EndPaint(hwnd, &ps);
         return 0;
     }
@@ -890,6 +1102,15 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
     case WM_SIZE:
         InvalidateRect(hwnd, NULL, TRUE);
         return 0;
+    case WM_APP_PROGRESS: {
+        wchar_t text[64];
+        _snwprintf(text, 64, L"下载最新 APK %d%%", (int)wParam);
+        text[63] = L'\0';
+        g_status_color = C_GOLD;
+        SetWindowTextW(g_status, text);
+        InvalidateRect(g_status, NULL, TRUE);
+        return 0;
+    }
     case WM_DESTROY:
         if (g_font) DeleteObject(g_font);
         if (g_title_font) DeleteObject(g_title_font);
@@ -906,11 +1127,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 }
 
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show) {
+    SetProcessDPIAware();
     (void)previous;
     (void)command_line;
     g_instance = instance;
     SetEnvironmentVariableW(L"ADB_MDNS", L"0");
-    SetProcessDPIAware();
 
     wchar_t self[MAX_PATH];
     if (!GetModuleFileNameW(NULL, self, MAX_PATH)) return 1;
@@ -935,21 +1156,28 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     wc.lpfnWndProc = WndProc;
     wc.hInstance = instance;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wc.hIcon = LoadIcon(NULL, IDI_APPLICATION);
-    wc.hIconSm = LoadIcon(NULL, IDI_APPLICATION);
+    wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_APP));
+    if (!wc.hIcon) wc.hIcon = LoadIconW(NULL, IDI_APPLICATION);
+    wc.hIconSm = (HICON)LoadImageW(instance, MAKEINTRESOURCEW(IDI_APP),
+        IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR);
+    if (!wc.hIconSm) wc.hIconSm = wc.hIcon;
     wc.hbrBackground = NULL;
     wc.lpszClassName = L"TVGuardNativeInstaller";
     if (!RegisterClassExW(&wc)) return 1;
 
-    RECT rect = {0, 0, 880, 930};
+    RECT rect = {0, 0, 880, 680};
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     AdjustWindowRect(&rect, style, FALSE);
     int win_w = rect.right - rect.left;
     int win_h = rect.bottom - rect.top;
-    int screen_w = GetSystemMetrics(SM_CXSCREEN);
-    int screen_h = GetSystemMetrics(SM_CYSCREEN);
-    int win_x = (screen_w - win_w) / 2;
-    int win_y = (screen_h - win_h) / 2;
+    RECT work;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    int work_w = work.right - work.left;
+    int work_h = work.bottom - work.top;
+    if (win_w > work_w) win_w = work_w;
+    if (win_h > work_h) win_h = work_h;
+    int win_x = work.left + (work_w - win_w) / 2;
+    int win_y = work.top + (work_h - win_h) / 2;
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, APP_TITLE,
         style, win_x, win_y, win_w, win_h,
         NULL, NULL, instance, NULL);

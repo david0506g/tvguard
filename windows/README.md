@@ -1,4 +1,4 @@
-# TVGuard Windows 安装助手 v1.4（原生 Win32）
+# TVGuard Windows 安装助手 v1.5（原生 Win32）
 
 Windows x64 原生程序，不再使用 Electron，因此不需要 300MB 运行时。
 
@@ -11,7 +11,7 @@ runtime\adb\               adb.exe + Windows DLL（不内置 APK）
 docs\README.txt           本说明
 ```
 
-解压后直接双击 `TVGuardInstaller.exe`。安装时在线下载 Gitee 最新 APK，不内置 APK。
+解压后直接双击 `TVGuardInstaller.exe`。窗口按 880×680 紧凑布局并带 TVGuard 图标。安装时在线下载 Gitee 最新 APK，不内置 APK，状态栏和日志显示下载百分比。
 
 ## 使用
 
@@ -23,9 +23,13 @@ docs\README.txt           本说明
 6. 点「连接并安装」；
 7. 电视弹出调试授权时，用遥控器允许；
 8. 程序安装 APK，执行所选权限（通知、相机、电池、悬浮窗、WRITE_SECURE_SETTINGS、通知监听、无障碍），并启动电视端；
-   - 默认每次安装会请求 Gitee 最新 Release，按版本号选择最新版，下载并校验 SHA-256 后安装；
+   - 默认每次安装会请求 Gitee 最新 Release，按版本号选择最新版，下载时显示百分比，完成后校验 SHA-256；
    - 不内置 APK，网络不可用时无法在线安装；也可以点“选择本地 APK”直接安装本地文件；
 9. 最后在电视上设置密码、启用无障碍。
+
+## 图标资源
+
+`native/app.ico` 和 `native/app.rc` 是窗口图标/标题 logo 资源。
 
 ## 重新编译 exe
 
