@@ -87,16 +87,30 @@ Page({
         const screenMs = d.usage ? Math.max(0, Number(d.usage.todayScreenMs) || 0) : 0;
         const unlockedMs = d.usage ? Math.max(0, Number(d.usage.todayUnlockedMs) || 0) : 0;
         const historyRaw = Array.isArray(d.usageHistory) ? d.usageHistory : [];
-        const historyMax = Math.max(1, ...historyRaw.map((h) => Math.max(0, Number(h.screenMs) || 0)));
-        const todayKey = formatDayKey(new Date());
-        const history = historyRaw.map((h) => ({
-          dayKey: h.dayKey,
-          label: h.dayKey ? `${h.dayKey.slice(4, 6)}-${h.dayKey.slice(6, 8)}` : '',
-          screenText: formatDurationMs(h.screenMs),
-          height: Math.max(4, Math.round((Math.max(0, Number(h.screenMs) || 0) * 100) / historyMax)),
-          isToday: h.dayKey === todayKey
-        }));
-        const historyTotal = historyRaw.reduce((sum, h) => sum + Math.max(0, Number(h.screenMs) || 0), 0);
+        const historyByDay = {};
+        for (const h of historyRaw) {
+          if (h && h.dayKey) historyByDay[h.dayKey] = h;
+        }
+        const today = new Date();
+        const todayKey = formatDayKey(today);
+        const history = [];
+        for (let offset = -6; offset <= 0; offset += 1) {
+          const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+          const dayKey = formatDayKey(day);
+          const raw = historyByDay[dayKey];
+          history.push({
+            dayKey,
+            label: `${dayKey.slice(4, 6)}-${dayKey.slice(6, 8)}`,
+            screenText: formatDurationMs(raw ? raw.screenMs : 0),
+            screenMs: Math.max(0, Number(raw && raw.screenMs) || 0),
+            isToday: dayKey === todayKey
+          });
+        }
+        const historyMax = Math.max(1, ...history.map((h) => h.screenMs));
+        for (const h of history) {
+          h.height = Math.max(4, Math.round((h.screenMs * 100) / historyMax));
+        }
+        const historyTotal = history.reduce((sum, h) => sum + h.screenMs, 0);
         const usage = d.usage ? {
           screenText: formatDurationMs(screenMs),
           unlockedText: formatDurationMs(unlockedMs),
