@@ -411,6 +411,7 @@ final class InstallerModel: ObservableObject {
         var environment = ProcessInfo.processInfo.environment
         environment["LC_ALL"] = "en_US.UTF-8"
         environment["LANG"] = "en_US.UTF-8"
+        environment["ADB_MDNS"] = "0"
         task.environment = environment
         do {
             try task.run()
@@ -434,6 +435,7 @@ final class InstallerModel: ObservableObject {
         var environment = ProcessInfo.processInfo.environment
         environment["LC_ALL"] = "en_US.UTF-8"
         environment["LANG"] = "en_US.UTF-8"
+        environment["ADB_MDNS"] = "0"
         task.environment = environment
 
         let semaphore = DispatchSemaphore(value: 0)

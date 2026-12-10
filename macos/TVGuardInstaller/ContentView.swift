@@ -66,7 +66,7 @@ struct ContentView: View {
 
             Spacer()
 
-            Text("v1.3 · 在线下载 / 本地 APK / 可选权限")
+            Text("v1.4 · 在线下载 / 本地 APK / 可选权限")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundColor(.tvMuted)
         }
