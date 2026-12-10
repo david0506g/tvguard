@@ -4,8 +4,8 @@
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
-#include <winhttp.h>
 #include <urlmon.h>
+#include <wininet.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
@@ -384,108 +384,48 @@ static int version_compare(const wchar_t *a, const wchar_t *b) {
     return 0;
 }
 
-static BOOL download_http(const wchar_t *url, const wchar_t *dest) {
-    URL_COMPONENTS uc;
-    ZeroMemory(&uc, sizeof(uc));
-    uc.dwStructSize = sizeof(uc);
-    uc.dwHostNameLength = (DWORD)-1;
-    uc.dwUrlPathLength = (DWORD)-1;
-    uc.dwExtraInfoLength = (DWORD)-1;
-    if (!WinHttpCrackUrl(url, 0, 0, &uc)) {
-        post_log(L"下载地址解析失败。");
-        return FALSE;
-    }
-#ifndef WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
-#define WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY 4
-#endif
-    HINTERNET session = WinHttpOpen(L"TVGuardInstaller/1.6",
-        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!session) {
-        session = WinHttpOpen(L"TVGuardInstaller/1.6",
-            WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
-            WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    }
-    if (!session) {
-        post_log(L"无法初始化 WinHTTP。");
-        return FALSE;
-    }
-    HINTERNET connect = WinHttpConnect(session, uc.lpszHostName, uc.nPort, 0);
-    if (!connect) {
-        WinHttpCloseHandle(session);
-        post_log(L"无法连接下载服务器。");
-        return FALSE;
-    }
-    DWORD flags = uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0;
-    const wchar_t *path = (uc.lpszUrlPath && *uc.lpszUrlPath) ? uc.lpszUrlPath : L"/";
-    HINTERNET request = WinHttpOpenRequest(connect, L"GET", path, NULL,
-        WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
-    if (!request) {
-        WinHttpCloseHandle(connect);
-        WinHttpCloseHandle(session);
-        post_log(L"无法创建下载请求。");
-        return FALSE;
-    }
-    DWORD redirect = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
-    WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &redirect, sizeof(redirect));
+static BOOL wininet_download(const wchar_t *url, const wchar_t *dest) {
     const wchar_t *ua = L"Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         L"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
-    WinHttpAddRequestHeaders(request, ua, -1, WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
-    WinHttpAddRequestHeaders(request, L"Accept: application/octet-stream,*/*", -1,
-        WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
-    WinHttpAddRequestHeaders(request,
-        L"Referer: https://gitee.com/david0506/tvguard/releases", -1,
-        WINHTTP_ADDREQ_FLAG_ADD | WINHTTP_ADDREQ_FLAG_REPLACE);
-    BOOL ok = WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-        WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
-        && WinHttpReceiveResponse(request, NULL);
-    DWORD status = 0;
-    DWORD status_size = sizeof(status);
-    if (ok) {
-        ok = WinHttpQueryHeaders(request,
-            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-            WINHTTP_HEADER_NAME_BY_INDEX, &status, &status_size, WINHTTP_NO_HEADER_INDEX)
-            && status == 200;
+    HINTERNET session = InternetOpenW(ua, INTERNET_OPEN_TYPE_PRECONFIG,
+        NULL, NULL, 0);
+    if (!session) {
+        post_log(L"WinINet 初始化失败，错误码 %lu", GetLastError());
+        return FALSE;
     }
-    if (!ok) {
-        post_log(L"下载失败：HTTP %lu", (unsigned long)status);
-        WinHttpCloseHandle(request);
-        WinHttpCloseHandle(connect);
-        WinHttpCloseHandle(session);
+    DWORD flags = INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE
+        | INTERNET_FLAG_SECURE | INTERNET_FLAG_NO_UI;
+    HINTERNET request = InternetOpenUrlW(session, url, NULL, 0, flags, 0);
+    if (!request) {
+        post_log(L"WinINet 连接失败，错误码 %lu", GetLastError());
+        InternetCloseHandle(session);
         return FALSE;
     }
     DWORD total = 0;
-    DWORD total_size = sizeof(total);
-    WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
-        WINHTTP_HEADER_NAME_BY_INDEX, &total, &total_size, WINHTTP_NO_HEADER_INDEX);
-
+    DWORD totalSize = sizeof(total);
+    HttpQueryInfoW(request, HTTP_QUERY_CONTENT_LENGTH | HTTP_QUERY_FLAG_NUMBER,
+        &total, &totalSize, NULL);
     HANDLE file = CreateFileW(dest, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
         FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE) {
-        post_log(L"无法写入 APK 临时文件。");
-        WinHttpCloseHandle(request);
-        WinHttpCloseHandle(connect);
-        WinHttpCloseHandle(session);
+        post_log(L"WinINet 无法写入 APK 临时文件，错误码 %lu", GetLastError());
+        InternetCloseHandle(request);
+        InternetCloseHandle(session);
         return FALSE;
     }
-
     BYTE buffer[65536];
     unsigned long long received = 0;
     int lastPercent = -1;
     int lastLoggedPercent = -1;
-    while (ok) {
-        DWORD available = 0;
-        if (!WinHttpQueryDataAvailable(request, &available)) {
-            ok = FALSE;
-            break;
-        }
-        if (available == 0) break;
-        DWORD want = available > sizeof(buffer) ? (DWORD)sizeof(buffer) : available;
+    BOOL ok = TRUE;
+    for (;;) {
         DWORD got = 0;
-        if (!WinHttpReadData(request, buffer, want, &got) || got == 0) {
+        if (!InternetReadFile(request, buffer, sizeof(buffer), &got)) {
+            post_log(L"WinINet 读取失败，错误码 %lu", GetLastError());
             ok = FALSE;
             break;
         }
+        if (got == 0) break;
         DWORD written = 0;
         if (!WriteFile(file, buffer, got, &written, NULL) || written != got) {
             ok = FALSE;
@@ -506,12 +446,10 @@ static BOOL download_http(const wchar_t *url, const wchar_t *dest) {
         }
     }
     CloseHandle(file);
-    WinHttpCloseHandle(request);
-    WinHttpCloseHandle(connect);
-    WinHttpCloseHandle(session);
+    InternetCloseHandle(request);
+    InternetCloseHandle(session);
     if (!ok || received == 0) {
         DeleteFileW(dest);
-        post_log(L"下载中断。");
         return FALSE;
     }
     return TRUE;
@@ -604,14 +542,14 @@ static BOOL resolve_latest_apk(wchar_t *out, size_t cap) {
     DeleteFileW(dest);
     wchar_t args[8192];
     post_log(L"正在下载 %s…", tag);
-    BOOL downloaded = download_http(apk_url, dest);
+    BOOL downloaded = wininet_download(apk_url, dest);
     if (!downloaded) {
         DeleteFileW(dest);
         if (!g_ps_fallback[0] && !prepare_scripts()) {
             post_log(L"无法准备兼容下载脚本。");
             return FALSE;
         }
-        post_log(L"直接下载失败，改用系统代理下载…");
+        post_log(L"WinINet 下载失败，改用 URLMon 系统代理…");
         if (urlmon_download(apk_url, dest)) {
             if (!g_ps_download[0] && !prepare_scripts()) {
                 post_log(L"无法准备校验脚本。");
@@ -875,7 +813,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (app_icon) SendMessageW(g_logo, STM_SETIMAGE, IMAGE_ICON, (LPARAM)app_icon);
 
         g_title = make_static(hwnd, L"护苗屏锁安装助手", 92, 10, 540, 40, SS_LEFT);
-        g_subtitle = make_static(hwnd, L"安装助手 v1.7 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
+        g_subtitle = make_static(hwnd, L"安装助手 v1.8 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
         g_version = make_static(hwnd, L"护苗屏锁 2.1.12", 650, 22, 180, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 90, 720, 24, SS_LEFT);
@@ -946,7 +884,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
             50, 544, 780, 86, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.7 · 安装后请设置密码并检查权限",
+            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.8 · 安装后请设置密码并检查权限",
             30, 652, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
