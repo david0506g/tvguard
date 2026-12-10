@@ -188,22 +188,23 @@ page {
 .support-entry {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24rpx;
-  padding: 26rpx 28rpx;
-  background: #102337;
-  border: 1rpx solid #2a4056;
-  border-radius: 20rpx;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8rpx 0 24rpx;
+  padding: 18rpx 0;
+  background: transparent;
 }
 .support-entry-title {
-  color: #e9b96b;
-  font-size: 28rpx;
-  font-weight: 500;
+  color: #7f95aa;
+  font-size: 24rpx;
+  font-weight: 400;
 }
 .support-entry-arrow {
-  color: #7f95aa;
-  font-size: 38rpx;
+  color: #526a80;
+  font-size: 26rpx;
   line-height: 1;
+  margin-left: 8rpx;
 }
 .support-intro {
   margin-top: 18rpx;
