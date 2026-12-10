@@ -319,6 +319,17 @@ public final class SettingsActivity extends Activity implements PinPadView.Liste
         scroll.addView(content, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
+        View topAnchor = new View(this);
+        topAnchor.setFocusable(true);
+        topAnchor.setFocusableInTouchMode(true);
+        topAnchor.setLayoutParams(new LinearLayout.LayoutParams(1, Ui.dp(this, 1)));
+        topAnchor.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                scroll.post(() -> scroll.smoothScrollTo(0, 0));
+            }
+        });
+        content.addView(topAnchor);
+
         addHeader(content, policy);
         // Remote binding lives at the top: refreshes/polls rebuild this page and would otherwise
         // force the user to scroll back down to the remote authorization card.
