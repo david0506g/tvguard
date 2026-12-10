@@ -75,10 +75,12 @@ Page({
       const data = await request('/api/devices');
       const devices = (data.devices || []).map((d) => {
         const activeGrant = d.activeGrant ? {
+          endAt: d.activeGrant.endAt,
           endText: formatDate(d.activeGrant.endAt),
           remainingText: formatDurationMs(Math.max(0, d.activeGrant.endAt - Date.now()))
         } : null;
         const pause = d.pause ? {
+          endAt: d.pause.endAt,
           endText: formatDate(d.pause.endAt),
           remainingText: formatDurationMs(Math.max(0, d.pause.endAt - Date.now()))
         } : null;
@@ -88,7 +90,7 @@ Page({
           uptimeText: formatDurationMs(d.usage.uptimeMs),
           reportedText: formatDateTime(d.usage.reportedAt)
         } : null;
-        return { ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage };
+        return decorateDevice({ ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage }, null);
       });
       let selectedDeviceIndex = 0;
       if (devices.length) {
@@ -137,13 +139,22 @@ Page({
         end: w.end,
         daysText: daysText(w.days)
       }));
-      this.setData({ windows, windowsLoading: false });
+      const devices = this.data.devices.slice();
+      if (devices[index]) {
+        devices[index] = decorateDevice(devices[index], windows);
+      }
+      this.setData({ windows, windowsLoading: false, devices });
     } catch (e) {
       if (this.data.windowDeviceId !== device.deviceId) return;
+      const devices = this.data.devices.slice();
+      if (devices[index]) {
+        devices[index] = { ...devices[index], windowSummary: '加载失败' };
+      }
       this.setData({
         windows: [],
         windowsLoading: false,
-        windowsError: e.message || '允许时段加载失败'
+        windowsError: e.message || '允许时段加载失败',
+        devices
       });
     }
   },
@@ -159,6 +170,11 @@ Page({
     if (device) {
       this.openWindowsFor(device.deviceId, device.name);
     }
+  },
+
+  manageDeviceWindows(e) {
+    const { id, name } = e.currentTarget.dataset;
+    if (id) this.openWindowsFor(id, name);
   },
 
   scanBind() {
@@ -478,6 +494,93 @@ function formatDuration(minutes) {
 
 
 
+
+function parseClock(value) {
+  const parts = String(value || '0:0').split(':');
+  return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+}
+
+function nextWindowEnd(windows, now) {
+  const currentDay = now.getDay() === 0 ? 7 : now.getDay();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  let best = null;
+  for (const window of windows || []) {
+    const days = (window.days || []).map(Number);
+    const start = parseClock(window.start);
+    const end = parseClock(window.end);
+    const endToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, end, 0, 0);
+    if (start < end) {
+      if (days.includes(currentDay) && minutes >= start && minutes < end) {
+        if (!best || endToday < best) best = endToday;
+      }
+    } else {
+      if (days.includes(currentDay) && minutes >= start) {
+        const endTomorrow = new Date(endToday);
+        endTomorrow.setDate(endTomorrow.getDate() + 1);
+        if (!best || endTomorrow < best) best = endTomorrow;
+      }
+      const previousDay = currentDay === 1 ? 7 : currentDay - 1;
+      if (days.includes(previousDay) && minutes < end) {
+        if (!best || endToday < best) best = endToday;
+      }
+    }
+  }
+  return best;
+}
+
+function summarizeWindows(windows) {
+  if (windows === null) return '加载中…';
+  if (!windows.length) return '未配置';
+  if (windows.length === 1) {
+    const w = windows[0];
+    return `${daysText(w.days)} ${w.start}–${w.end}`;
+  }
+  return `${windows.length} 组时段`;
+}
+
+function decorateDevice(device, windows) {
+  let label = '下次锁屏';
+  let text = '按允许时段';
+  let remaining = '';
+  let tone = 'active';
+  if (device.pause) {
+    label = '临时禁止';
+    text = `至 ${device.pause.endText}`;
+    remaining = `剩余 ${device.pause.remainingText}`;
+    tone = 'paused';
+  } else if (device.activeGrant) {
+    text = device.activeGrant.endText;
+    remaining = `剩余 ${device.activeGrant.remainingText}`;
+    tone = 'active';
+  } else if (windows === null) {
+    text = '按允许时段';
+  } else if (!windows.length) {
+    label = '当前状态';
+    text = '已锁定';
+    remaining = '未配置允许时段';
+    tone = 'locked';
+  } else {
+    const end = nextWindowEnd(windows, new Date());
+    if (end) {
+      text = formatDate(end.getTime());
+      remaining = `剩余 ${formatDurationMs(end.getTime() - Date.now())}`;
+      tone = 'active';
+    } else {
+      label = '当前状态';
+      text = '已锁定';
+      remaining = '等待允许时段';
+      tone = 'locked';
+    }
+  }
+  return {
+    ...device,
+    nextLockLabel: label,
+    nextLockText: text,
+    nextLockRemaining: remaining,
+    nextLockTone: tone,
+    windowSummary: summarizeWindows(windows)
+  };
+}
 
 function compareVersion(a, b) {
   const x = String(a || '0').split('.').map((v) => parseInt(v, 10) || 0);

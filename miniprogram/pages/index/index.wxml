@@ -39,6 +39,14 @@
               data-id="{{item.deviceId}}" data-name="{{item.name}}"
               bindtap="unbindDevice">解除绑定</view>
       </view>
+      <view class="lock-summary {{item.nextLockTone}}">
+        <view class="lock-summary-body">
+          <view class="lock-summary-label">{{item.nextLockLabel || '下次锁屏'}}</view>
+          <view class="lock-summary-main">{{item.nextLockText || '按允许时段'}}</view>
+          <view class="lock-summary-sub" wx:if="{{item.nextLockRemaining}}">{{item.nextLockRemaining}}</view>
+        </view>
+        <text wx:if="{{item.pause}}" class="unpause" data-id="{{item.deviceId}}" bindtap="cancelPause">解除禁止</text>
+      </view>
       <view class="usage-grid" wx:if="{{item.usage}}">
         <view class="stat">
           <view class="stat-label">今日观看</view>
@@ -58,14 +66,14 @@
         </view>
       </view>
       <view class="usage-note" wx:if="{{item.usage}}">数据来自电视本地统计，仅包含使用时长，不包含观看内容。</view>
-      <view class="pause" wx:if="{{item.pause}}">
-        <text>家长临时禁止至 {{item.pause.endText}}，剩余 {{item.pause.remainingText}}</text>
-        <text class="unpause" data-id="{{item.deviceId}}" bindtap="cancelPause">解除禁止</text>
+      <view class="inline-window">
+        <view class="inline-window-main">
+          <text class="inline-window-label">允许时段</text>
+          <text class="inline-window-text">{{item.windowSummary || '点管理查看'}}</text>
+        </view>
+        <view class="inline-window-action" data-id="{{item.deviceId}}" data-name="{{item.name}}"
+              bindtap="manageDeviceWindows">管理 ›</view>
       </view>
-      <view class="lock-info" wx:elif="{{item.activeGrant}}">
-        下次锁屏 {{item.activeGrant.endText}} · 剩余 {{item.activeGrant.remainingText}}
-      </view>
-      <view class="lock-info" wx:else>当前按允许时段执行</view>
       <view class="actions">
         <button class="btn deny" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="pauseDevice">临时禁止</button>
@@ -73,37 +81,6 @@
                 bindtap="grantDevice">临时允许</button>
       </view>
     </view>
-  </view>
-
-  <view class="card">
-    <view class="section-head">
-      <view class="section-title">允许时段</view>
-      <view class="head-actions">
-        <picker wx:if="{{devices.length > 1}}" mode="selector" range="{{devices}}" range-key="displayName"
-                value="{{selectedDeviceIndex}}" bindchange="onWindowDeviceChange">
-          <view class="head-btn" hover-class="head-btn-hover">{{windowDeviceName || '选择电视'}}</view>
-        </picker>
-        <view wx:if="{{devices.length}}" class="head-btn" hover-class="head-btn-hover" bindtap="manageSelectedWindows">管理</view>
-      </view>
-    </view>
-    <view wx:if="{{!devices.length}}" class="muted" style="margin-top:16rpx;">
-      绑定电视后可设置允许时段。
-    </view>
-    <block wx:else>
-      <view class="muted" style="margin-top:12rpx;">当前电视：{{windowDeviceName || '电视'}}</view>
-      <view wx:if="{{windowsLoading}}" class="muted" style="margin-top:16rpx;">加载中…</view>
-      <view wx:elif="{{windowsError}}" class="error" style="margin-top:16rpx;">{{windowsError}}</view>
-      <view wx:elif="{{!windows.length}}" class="muted" style="margin-top:16rpx;">
-        这台电视还没有允许时段。点「管理」添加。
-      </view>
-      <view wx:else>
-        <view wx:for="{{windows}}" wx:key="index" class="window-row">
-          <view class="window-main">
-            <view class="device-name">{{item.daysText}} {{item.start}}–{{item.end}}</view>
-          </view>
-        </view>
-      </view>
-    </block>
   </view>
 
   <view class="support-entry" bindtap="openSupport">
