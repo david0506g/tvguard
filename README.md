@@ -218,6 +218,10 @@ cp macos/local.env.example macos/local.env
 
 支持导出未加密 ZIP 配置包、导入前预览/勾选/编辑、证书按需安装。
 
+## 云服务器部署
+
+见 [docs/DEPLOY.md](docs/DEPLOY.md)。
+
 ## 从源码构建
 
 源码、构建脚本、签名和构建工具在工作区 `android/`。构建时指向本机已有的工具目录和签名文件：

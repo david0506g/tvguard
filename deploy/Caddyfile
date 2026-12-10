@@ -1,0 +1,54 @@
+{
+	email david0506@qq.com
+	admin localhost:2019
+	servers {
+		protocols h1 h2
+	}
+}
+
+# TVGuard API + WebSocket
+api.example.com {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Forwarded-Proto https
+		flush_interval -1
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/api.access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format console
+	}
+}
+
+# 博客静态站
+example.com, www.example.com {
+	root * /srv/blog
+	encode zstd gzip
+	try_files {path} {path}/ /index.html
+	file_server
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	@static path *.css *.js *.png *.jpg *.jpeg *.gif *.svg *.ico *.woff *.woff2
+	header @static Cache-Control "public, max-age=2592000, immutable"
+
+	log {
+		output file /var/log/caddy/www.access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format console
+	}
+}
