@@ -13,11 +13,6 @@ const WX_SECRET = (process.env.WX_SECRET || '').trim();
 const PUBLIC_WSS_URL = process.env.PUBLIC_WSS_URL || '';
 const MOCK_WECHAT = process.env.MOCK_WECHAT === '1';
 const REQUIRE_ENTITLEMENT = process.env.REQUIRE_ENTITLEMENT === '1';
-const FEEDBACK_SMTP_HOST = (process.env.FEEDBACK_SMTP_HOST || '').trim();
-const FEEDBACK_SMTP_PORT = Number(process.env.FEEDBACK_SMTP_PORT || 465);
-const FEEDBACK_SMTP_USER = (process.env.FEEDBACK_SMTP_USER || '').trim();
-const FEEDBACK_SMTP_PASS = process.env.FEEDBACK_SMTP_PASS || '';
-const FEEDBACK_TO = (process.env.FEEDBACK_TO || FEEDBACK_SMTP_USER).trim();
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const BIND_TTL_MS = 10 * 60 * 1000;
 const MAX_BODY = 16 * 1024;
@@ -37,21 +32,6 @@ if (!PUBLIC_WSS_URL) {
 
 const pool = mysql.createPool(process.env.SQLITE_URL || 'sqlite:./data/app.db');
 const SERVICE_VERSION = '2.1.3-dev.3';
-let feedbackTransporter = null;
-if (FEEDBACK_SMTP_HOST && FEEDBACK_SMTP_USER && FEEDBACK_SMTP_PASS && FEEDBACK_TO) {
-  try {
-    const nodemailer = require('nodemailer');
-    feedbackTransporter = nodemailer.createTransport({
-      host: FEEDBACK_SMTP_HOST,
-      port: FEEDBACK_SMTP_PORT,
-      secure: FEEDBACK_SMTP_PORT === 465,
-      auth: { user: FEEDBACK_SMTP_USER, pass: FEEDBACK_SMTP_PASS }
-    });
-  } catch (e) {
-    console.warn('[feedback] nodemailer unavailable; feedback will be stored only');
-  }
-}
-
 
 const online = new Map(); // deviceId -> Set<WebSocket>
 
@@ -128,14 +108,6 @@ async function initDb() {
     FROM device_usage WHERE today_key <> ''
     ON DUPLICATE KEY UPDATE screen_ms=VALUES(screen_ms),
       unlocked_ms=VALUES(unlocked_ms),reported_at=VALUES(reported_at)`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS feedback (
-    feedback_id VARCHAR(64) PRIMARY KEY,
-    openid VARCHAR(128) NOT NULL,
-    contact VARCHAR(200) NOT NULL DEFAULT '',
-    content TEXT NOT NULL,
-    created_at BIGINT NOT NULL,
-    KEY idx_feedback_openid (openid, created_at)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await pool.query(`CREATE TABLE IF NOT EXISTS schedules (
     device_id VARCHAR(64) PRIMARY KEY,
     windows_json TEXT NOT NULL,
@@ -293,20 +265,6 @@ async function deleteDeviceData(deviceId) {
   await pool.query('DELETE FROM device_usage WHERE device_id = ?', [deviceId]);
   await pool.query('DELETE FROM device_usage_history WHERE device_id = ?', [deviceId]);
   await pool.query('DELETE FROM devices WHERE device_id = ?', [deviceId]);
-}
-
-async function notifyFeedback(feedback) {
-  if (!feedbackTransporter || !FEEDBACK_TO) return;
-  try {
-    await feedbackTransporter.sendMail({
-      from: FEEDBACK_SMTP_USER,
-      to: FEEDBACK_TO,
-      subject: '[TVGuard] 用户反馈',
-      text: `提交时间：${new Date(feedback.createdAt).toLocaleString('zh-CN', { hour12: false })}\n联系方式：${feedback.contact || '未填写'}\n\n${feedback.content}`
-    });
-  } catch (e) {
-    console.warn('[feedback] mail delivery failed');
-  }
 }
 
 async function currentPause(deviceId) {
@@ -611,34 +569,6 @@ async function handle(req, res) {
       'UPDATE devices SET openid=?, bound_at=?, bind_code=NULL, bind_expires=0 WHERE device_id=?',
       [session.openid, now(), device.device_id]);
     return json(res, 200, { ok: true, deviceId: device.device_id, name: device.name });
-  }
-
-  // Mini program: store a support feedback message.
-  if (req.method === 'POST' && url.pathname === '/api/feedback') {
-    const session = await authenticateSession(req);
-    if (!session) return json(res, 401, { error: 'session unauthorized' });
-    let body;
-    try {
-      body = await readBody(req);
-    } catch {
-      return json(res, 400, { error: 'invalid json' });
-    }
-    const content = String(body.content || '').trim().slice(0, 2000);
-    const contact = String(body.contact || '').trim().slice(0, 120);
-    if (content.length < 2) return json(res, 400, { error: '反馈内容太短' });
-    const [recent] = await pool.query(
-      'SELECT COUNT(*) AS count FROM feedback WHERE openid=? AND created_at>?',
-      [session.openid, now() - 60 * 60 * 1000]);
-    if (Number(recent[0] && recent[0].count) >= 5) {
-      return json(res, 429, { error: '提交过于频繁，请稍后再试' });
-    }
-    const feedbackId = crypto.randomUUID();
-    const createdAt = now();
-    await pool.query(
-      'INSERT INTO feedback (feedback_id,openid,contact,content,created_at) VALUES (?,?,?,?,?)',
-      [feedbackId, session.openid, contact, content, createdAt]);
-    notifyFeedback({ feedbackId, contact, content, createdAt }).catch(() => {});
-    return json(res, 200, { ok: true });
   }
 
   // Mini program: list my TVs.

@@ -21,11 +21,7 @@ Page({
     supportOpen: false,
     bindPanelOpen: false,
     supportEmail: SUPPORT_EMAIL,
-    rewardAvailable: false,
-    feedbackContent: '',
-    feedbackContact: '',
-    feedbackBusy: false,
-    feedbackMessage: ''
+    rewardAvailable: false
   },
 
   onLoad() {
@@ -349,44 +345,6 @@ Page({
   },
 
   noop() {
-  },
-
-  onFeedbackInput(e) {
-    this.setData({ feedbackContent: e.detail.value || '' });
-  },
-
-  onFeedbackContactInput(e) {
-    this.setData({ feedbackContact: e.detail.value || '' });
-  },
-
-  async submitFeedback() {
-    const content = String(this.data.feedbackContent || '').trim();
-    if (content.length < 2) {
-      this.setData({ feedbackMessage: '请填写至少 2 个字的反馈内容' });
-      return;
-    }
-    if (this.data.feedbackBusy) return;
-    this.setData({ feedbackBusy: true, feedbackMessage: '' });
-    try {
-      await app.login();
-      await request('/api/feedback', {
-        method: 'POST',
-        data: {
-          content,
-          contact: String(this.data.feedbackContact || '').trim().slice(0, 120)
-        }
-      });
-      this.setData({
-        feedbackContent: '',
-        feedbackContact: '',
-        feedbackMessage: '反馈已提交，谢谢！'
-      });
-      wx.showToast({ title: '反馈已提交', icon: 'success' });
-    } catch (e) {
-      this.setData({ feedbackMessage: e.message || '提交失败，请稍后重试' });
-    } finally {
-      this.setData({ feedbackBusy: false });
-    }
   },
 
   unbindDevice(e) {
