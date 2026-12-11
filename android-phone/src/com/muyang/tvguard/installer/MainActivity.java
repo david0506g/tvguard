@@ -45,7 +45,7 @@ public final class MainActivity extends Activity {
     private static final String TAG = "TVGuardPhone";
     private static final String TARGET_PACKAGE = "com.muyang.tvguard";
     private static final String API_URL =
-            "https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=10";
+            "https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=100";
     private static final String USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 TVGuardPhoneInstaller/1.0";
     private static final int BG = 0xff07111f;

@@ -307,7 +307,7 @@ final class InstallerModel: ObservableObject {
     }
 
     private func fetchLatest() -> LatestRelease? {
-        guard let url = URL(string: "https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=10") else {
+        guard let url = URL(string: "https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=100") else {
             return nil
         }
         var request = URLRequest(url: url)

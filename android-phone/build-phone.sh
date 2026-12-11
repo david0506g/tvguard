@@ -22,7 +22,7 @@ echo "[1/5] resources"
 "$BT/aapt2" link -o "$BUILD/base.apk" -I "$AJAR" \
   --manifest "$HERE/AndroidManifest.xml" --java "$BUILD/gen" \
   --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 4 --version-name "$VERSION" "$BUILD/res.zip"
+  --version-code 5 --version-name "$VERSION" "$BUILD/res.zip"
 echo "[2/5] java"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -source 8 -target 8 \
   -classpath "$AJAR:$LIBS/*" -d "$BUILD/classes" \

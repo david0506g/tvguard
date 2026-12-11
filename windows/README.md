@@ -1,4 +1,4 @@
-# TVGuard Windows 安装助手 v1.9（原生 Win32）
+# TVGuard Windows 安装助手 v2.0（原生 Win32）
 
 Windows x64 原生程序，不再使用 Electron，因此不需要 300MB 运行时。
 
