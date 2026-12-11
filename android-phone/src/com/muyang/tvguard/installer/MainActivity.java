@@ -64,7 +64,7 @@ public final class MainActivity extends Activity {
     private TextView statusView;
     private TextView logView;
     private ProgressBar progressBar;
-    private ScrollView logScroll;
+    private ScrollView pageScroll;
     private volatile boolean running;
     private volatile Dadb adb;
 
@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
 
     private void buildUi() {
         ScrollView page = new ScrollView(this);
+        pageScroll = page;
         page.setFillViewport(true);
         page.setBackgroundColor(BG);
         LinearLayout root = new LinearLayout(this);
@@ -139,16 +140,13 @@ public final class MainActivity extends Activity {
         LinearLayout logCard = card();
         root.addView(logCard, cardParams());
         logCard.addView(text("安装日志", 16, TEXT, true));
-        logScroll = new ScrollView(this);
-        logScroll.setBackground(round(0xff0a1b2a, BORDER, 12));
         logView = text("选择电视 IP 和端口后点击「连接并安装」。\n首次连接时，请看电视遥控器弹窗并选择允许调试。",
                 12, MUTED, false);
         logView.setTypeface(Typeface.MONOSPACE);
         logView.setPadding(dp(14), dp(12), dp(14), dp(12));
+        logView.setBackground(round(0xff0a1b2a, BORDER, 12));
         logView.setTextIsSelectable(false);
-        logScroll.addView(logView, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        logCard.addView(logScroll, topParams(dp(10), dp(245)));
+        logCard.addView(logView, topParams(dp(10)));
 
         TextView footer = text("APK 从 Gitee 在线下载；安装助手不会上传电视数据。",
                 12, MUTED, false);
@@ -274,20 +272,27 @@ public final class MainActivity extends Activity {
             if (tag.isEmpty()) continue;
             JSONArray assets = rel.optJSONArray("assets");
             if (assets == null) continue;
+            String version = tag.startsWith("v") ? tag.substring(1) : tag;
             String apkUrl = null;
             String shaUrl = null;
             for (int j = 0; j < assets.length(); j++) {
                 JSONObject asset = assets.optJSONObject(j);
                 if (asset == null) continue;
                 String name = asset.optString("name", "");
-                if (name.endsWith(".apk")) {
-                    apkUrl = asset.optString("browser_download_url", "");
-                } else if (name.endsWith(".sha256")) {
-                    shaUrl = asset.optString("browser_download_url", "");
+                String url = asset.optString("browser_download_url", "");
+                if (name.equals("TVGuard-" + version + ".apk")) {
+                    apkUrl = url;
+                } else if (apkUrl == null && name.startsWith("TVGuard-")
+                        && name.endsWith(".apk") && !name.contains("Installer")) {
+                    apkUrl = url;
+                }
+                if (name.equals("TVGuard-" + version + ".sha256")) {
+                    shaUrl = url;
+                } else if (shaUrl == null && name.endsWith(".sha256")) {
+                    shaUrl = url;
                 }
             }
             if (apkUrl == null || shaUrl == null) continue;
-            String version = tag.startsWith("v") ? tag.substring(1) : tag;
             if (best == null || compareVersion(version, best.version) > 0) {
                 best = new Release(version, apkUrl, shaUrl);
             }
@@ -538,7 +543,9 @@ public final class MainActivity extends Activity {
             if (logView.length() > 20_000) logView.setText(logView.getText().subSequence(
                     logView.length() - 15_000, logView.length()));
             logView.append("\n" + value);
-            logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+            if (pageScroll != null) {
+                pageScroll.post(() -> pageScroll.fullScroll(View.FOCUS_DOWN));
+            }
         });
     }
 
