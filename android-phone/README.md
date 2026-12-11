@@ -16,7 +16,7 @@ Android 8.0+ 手机用的电视端安装助手，通过 Wi-Fi 直接连接电视
 
 ## 使用
 
-1. 手机上安装 `TVGuard-Android-Installer-1.2.apk`
+1. 手机上安装 `TVGuard-Android-Installer-1.3.apk`
 2. 手机和电视连接同一个 Wi-Fi
 3. 电视开启开发者选项 → ADB 网络调试（端口 5555）
 4. 打开安装助手，输入电视 IP，端口默认 5555

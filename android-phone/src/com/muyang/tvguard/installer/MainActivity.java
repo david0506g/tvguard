@@ -64,7 +64,7 @@ public final class MainActivity extends Activity {
     private TextView statusView;
     private TextView logView;
     private ProgressBar progressBar;
-    private ScrollView pageScroll;
+    private ScrollView logScroll;
     private volatile boolean running;
     private volatile Dadb adb;
 
@@ -78,15 +78,10 @@ public final class MainActivity extends Activity {
     }
 
     private void buildUi() {
-        ScrollView page = new ScrollView(this);
-        pageScroll = page;
-        page.setFillViewport(true);
-        page.setBackgroundColor(BG);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(22), dp(24), dp(22), dp(28));
-        page.addView(root, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(22), dp(18), dp(22), dp(18));
 
         TextView title = text("TVGuard 安装助手", 28, TEXT, true);
         root.addView(title);
@@ -138,15 +133,24 @@ public final class MainActivity extends Activity {
         card.addView(statusView);
 
         LinearLayout logCard = card();
-        root.addView(logCard, cardParams());
+        LinearLayout.LayoutParams logCardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        logCardLp.bottomMargin = dp(12);
+        root.addView(logCard, logCardLp);
         logCard.addView(text("安装日志", 16, TEXT, true));
+        logScroll = new ScrollView(this);
+        logScroll.setBackground(round(0xff0a1b2a, BORDER, 12));
         logView = text("选择电视 IP 和端口后点击「连接并安装」。\n首次连接时，请看电视遥控器弹窗并选择允许调试。",
                 12, MUTED, false);
         logView.setTypeface(Typeface.MONOSPACE);
         logView.setPadding(dp(14), dp(12), dp(14), dp(12));
-        logView.setBackground(round(0xff0a1b2a, BORDER, 12));
         logView.setTextIsSelectable(false);
-        logCard.addView(logView, topParams(dp(10)));
+        logScroll.addView(logView, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        logLp.topMargin = dp(10);
+        logCard.addView(logScroll, logLp);
 
         TextView footer = text("APK 从 Gitee 在线下载；安装助手不会上传电视数据。",
                 12, MUTED, false);
@@ -154,7 +158,7 @@ public final class MainActivity extends Activity {
         footer.setPadding(0, dp(18), 0, 0);
         root.addView(footer);
 
-        setContentView(page);
+        setContentView(root);
     }
 
     private void startInstall() {
@@ -543,8 +547,8 @@ public final class MainActivity extends Activity {
             if (logView.length() > 20_000) logView.setText(logView.getText().subSequence(
                     logView.length() - 15_000, logView.length()));
             logView.append("\n" + value);
-            if (pageScroll != null) {
-                pageScroll.post(() -> pageScroll.fullScroll(View.FOCUS_DOWN));
+            if (logScroll != null) {
+                logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
             }
         });
     }
