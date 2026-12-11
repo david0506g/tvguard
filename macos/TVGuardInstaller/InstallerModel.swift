@@ -323,11 +323,18 @@ final class InstallerModel: ObservableObject {
                 if (release["prerelease"] as? Bool) == true { continue }
                 guard let tag = release["tag_name"] as? String else { continue }
                 let assets = release["assets"] as? [[String: Any]] ?? []
-                guard let apk = assets.first(where: { ($0["name"] as? String)?.hasSuffix(".apk") == true }),
+                let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+                let apk = assets.first(where: { ($0["name"] as? String) == "TVGuard-\(version).apk" })
+                    ?? assets.first(where: {
+                        guard let name = $0["name"] as? String else { return false }
+                        return name.hasPrefix("TVGuard-") && name.hasSuffix(".apk")
+                            && !name.contains("Installer")
+                    })
+                guard let apk,
                       let apkString = apk["browser_download_url"] as? String,
                       let apkURL = URL(string: apkString) else { continue }
-                let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-                let sha = assets.first(where: { ($0["name"] as? String)?.hasSuffix(".sha256") == true })
+                let sha = assets.first(where: { ($0["name"] as? String) == "TVGuard-\(version).sha256" })
+                    ?? assets.first(where: { ($0["name"] as? String)?.hasSuffix(".sha256") == true })
                 let shaURL = (sha?["browser_download_url"] as? String).flatMap(URL.init(string:))
                 let candidate = LatestRelease(version: version, apkURL: apkURL, shaURL: shaURL)
                 if best == nil || self.versionGreater(candidate.version, than: best!.version) {

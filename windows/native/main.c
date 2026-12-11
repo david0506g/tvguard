@@ -243,8 +243,11 @@ static const char *PS_CHECK =
     "$r=(Invoke-WebRequest -UseBasicParsing -Uri 'https://gitee.com/api/v5/repos/david0506/tvguard/releases?per_page=10').Content | ConvertFrom-Json\r\n"
     "$rel=$r | Where-Object { -not $_.prerelease } | Sort-Object { try { [version]($_.tag_name.TrimStart('v')) } catch { [version]'0.0.0' } } -Descending | Select-Object -First 1\r\n"
     "if (-not $rel) { exit 1 }\r\n"
-    "$apk=$rel.assets | Where-Object { $_.name -like '*.apk' } | Select-Object -First 1\r\n"
-    "$sha=$rel.assets | Where-Object { $_.name -like '*.sha256' } | Select-Object -First 1\r\n"
+    "$version=$rel.tag_name.TrimStart('v')\r\n"
+    "$apk=$rel.assets | Where-Object { $_.name -eq ('TVGuard-' + $version + '.apk') } | Select-Object -First 1\r\n"
+    "if (-not $apk) { $apk=$rel.assets | Where-Object { $_.name -like 'TVGuard-*.apk' -and $_.name -notlike '*Installer*' } | Select-Object -First 1 }\r\n"
+    "$sha=$rel.assets | Where-Object { $_.name -eq ('TVGuard-' + $version + '.sha256') } | Select-Object -First 1\r\n"
+    "if (-not $sha) { $sha=$rel.assets | Where-Object { $_.name -like '*.sha256' } | Select-Object -First 1 }\r\n"
     "if (-not $apk -or -not $sha) { exit 2 }\r\n"
     "Write-Output ($rel.tag_name + '|' + $apk.browser_download_url + '|' + $sha.browser_download_url)\r\n";
 
@@ -813,7 +816,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (app_icon) SendMessageW(g_logo, STM_SETIMAGE, IMAGE_ICON, (LPARAM)app_icon);
 
         g_title = make_static(hwnd, L"护苗屏锁安装助手", 92, 10, 540, 40, SS_LEFT);
-        g_subtitle = make_static(hwnd, L"安装助手 v1.8 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
+        g_subtitle = make_static(hwnd, L"安装助手 v1.9 · 在线更新 / 本地 APK / 可选权限", 94, 50, 540, 22, SS_LEFT);
         g_version = make_static(hwnd, L"护苗屏锁 2.1.12", 650, 22, 180, 22, SS_RIGHT);
 
         g_section1 = make_static(hwnd, L"1  准备电视", 50, 90, 720, 24, SS_LEFT);
@@ -884,7 +887,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
             WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | WS_VSCROLL | ES_AUTOVSCROLL,
             50, 544, 780, 86, hwnd, (HMENU)ID_LOG, g_instance, NULL);
         g_footer = make_static(hwnd,
-            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.8 · 安装后请设置密码并检查权限",
+            L"内置 ADB · TVGuard 2.1.12 · 安装助手 v1.9 · 安装后请设置密码并检查权限",
             30, 652, 820, 20, SS_LEFT);
 
         SendMessageW(g_title, WM_SETFONT, (WPARAM)g_title_font, TRUE);
