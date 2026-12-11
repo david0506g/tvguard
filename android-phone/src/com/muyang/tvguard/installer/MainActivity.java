@@ -167,6 +167,7 @@ public final class MainActivity extends Activity {
             toast("请输入正确的电视 IP");
             return;
         }
+        if (portText.isEmpty()) portText = "5555";
         int port;
         try {
             port = Integer.parseInt(portText);
@@ -294,7 +295,11 @@ public final class MainActivity extends Activity {
         if (best == null) throw new IOException("Gitee 上没有找到 APK");
         appendLog("最新版本：" + best.version);
         status("获取校验信息…");
-        String expected = httpText(best.shaUrl).trim().split("\\s+")[0].toLowerCase(Locale.US);
+        String expected = httpText(best.shaUrl)
+                .replace("\uFEFF", "")
+                .trim()
+                .split("\\s+")[0]
+                .toLowerCase(Locale.US);
         File cache = new File(getCacheDir(), "TVGuard-" + best.version + ".apk");
         if (cache.exists() && expected.equals(sha256(cache))) {
             appendLog("使用已缓存的 APK。");
@@ -305,6 +310,9 @@ public final class MainActivity extends Activity {
         status("校验 APK…");
         String actual = sha256(cache);
         if (!expected.equals(actual)) {
+            appendLog("SHA 期望：" + expected);
+            appendLog("SHA 实际：" + actual);
+            appendLog("APK 大小：" + cache.length() + " 字节");
             cache.delete();
             throw new IOException("APK SHA-256 校验失败");
         }
@@ -323,6 +331,8 @@ public final class MainActivity extends Activity {
             conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setRequestProperty("Accept", "application/octet-stream,*/*");
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            conn.setRequestProperty("Referer", "https://gitee.com/david0506/tvguard/releases");
             int code = conn.getResponseCode();
             if (code >= 300 && code < 400) {
                 String location = conn.getHeaderField("Location");
@@ -423,6 +433,8 @@ public final class MainActivity extends Activity {
             conn.setReadTimeout(30000);
             conn.setInstanceFollowRedirects(false);
             conn.setRequestProperty("User-Agent", USER_AGENT);
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            conn.setRequestProperty("Referer", "https://gitee.com/david0506/tvguard/releases");
             int code = conn.getResponseCode();
             if (code >= 300 && code < 400) {
                 String location = conn.getHeaderField("Location");
