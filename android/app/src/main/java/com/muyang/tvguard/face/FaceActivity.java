@@ -85,12 +85,6 @@ public final class FaceActivity extends Activity {
     private CameraManager cameraManager;
     private CameraDevice cameraDevice;
     private android.hardware.Camera legacyCamera;
-    private int cameraProbeAttempts;
-    private boolean cameraProbeScheduled;
-    private final Runnable cameraProbeRunnable = () -> {
-        cameraProbeScheduled = false;
-        startCamera();
-    };
     private byte[] legacyBuffer;
     private int legacyWidth;
     private int legacyHeight;
@@ -395,26 +389,15 @@ public final class FaceActivity extends Activity {
                 if (startLegacyCamera()) {
                     return;
                 }
-                if (cameraProbeAttempts < 12) {
-                    cameraProbeAttempts++;
-                    if (!cameraProbeScheduled) {
-                        cameraProbeScheduled = true;
-                        overlay.setStatus("正在检测摄像头…");
-                        overlay.setHint("电视初始化摄像头中，请稍候");
-                        main.postDelayed(cameraProbeRunnable, 500);
-                    }
-                    return;
-                }
                 int legacyCount = 0;
                 try {
                     legacyCount = android.hardware.Camera.getNumberOfCameras();
                 } catch (Exception ignored) {
                 }
                 showCameraError("未检测到摄像头（Camera2 0 / Camera1 "
-                        + legacyCount + "）。可能是电视未初始化摄像头，请重启电视后重试。", true);
+                        + legacyCount + "）。请检查 USB 摄像头和相机权限。", true);
                 return;
             }
-            cameraProbeAttempts = 0;
             CameraChoice choice = chooseCamera(ids);
             if (choice == null) {
                 showCameraError("摄像头不支持所需的预览或 YUV 格式。请换一个 UVC 摄像头。", true);
@@ -1190,9 +1173,6 @@ public final class FaceActivity extends Activity {
     private void closeCamera() {
         closing = true;
         cameraGeneration++;
-        main.removeCallbacks(cameraProbeRunnable);
-        cameraProbeScheduled = false;
-        cameraProbeAttempts = 0;
         if (legacyCamera != null) {
             try {
                 legacyCamera.setPreviewCallbackWithBuffer(null);

@@ -51,13 +51,6 @@ public final class LockActivity extends Activity implements LockView.Host {
     private final Set<String> availableCameras = new HashSet<>();
     private CameraManager.AvailabilityCallback cameraCallback;
     private boolean cameraCallbackRegistered;
-    private boolean legacyCameraAvailable;
-    private int cameraProbeAttempts;
-    private final Runnable cameraProbeRunnable = () -> {
-        if (!isFinishing()) {
-            refreshCameraAvailability();
-        }
-    };
 
     private final Runnable autoFaceRunnable = new Runnable() {
         @Override
@@ -155,7 +148,6 @@ public final class LockActivity extends Activity implements LockView.Host {
     protected void onResume() {
         super.onResume();
         temporaryExit = false;
-        cameraProbeAttempts = 0;
         hideSystemUi();
         registerCameraAvailabilityCallback();
         refreshCameraAvailability();
@@ -169,7 +161,6 @@ public final class LockActivity extends Activity implements LockView.Host {
 
     @Override
     protected void onPause() {
-        handler.removeCallbacks(cameraProbeRunnable);
         unregisterCameraAvailabilityCallback();
         super.onPause();
     }
@@ -266,17 +257,16 @@ public final class LockActivity extends Activity implements LockView.Host {
 
     private boolean hasAvailableCamera() {
         synchronized (availableCameras) {
-            return !availableCameras.isEmpty() || legacyCameraAvailable;
+            return !availableCameras.isEmpty();
         }
     }
 
     private void refreshCameraAvailability() {
-        Set<String> ids = new HashSet<>();
-        boolean legacy = false;
         try {
             if (cameraManager == null) {
                 cameraManager = (CameraManager) getSystemService(CAMERA_SERVICE);
             }
+            Set<String> ids = new HashSet<>();
             if (cameraManager != null) {
                 for (String id : cameraManager.getCameraIdList()) {
                     if (id != null) {
@@ -284,29 +274,14 @@ public final class LockActivity extends Activity implements LockView.Host {
                     }
                 }
             }
-            if (ids.isEmpty()) {
-                try {
-                    legacy = android.hardware.Camera.getNumberOfCameras() > 0;
-                } catch (Throwable ignored) {
-                }
-            }
             synchronized (availableCameras) {
                 availableCameras.clear();
                 availableCameras.addAll(ids);
-                legacyCameraAvailable = legacy;
             }
         } catch (Throwable t) {
             Log.w(TAG, "Could not query camera availability", t);
         }
-        Log.i(TAG, "Camera availability count=" + ids.size() + ", legacy=" + legacy);
-        if (ids.isEmpty() && !legacy && cameraProbeAttempts < 12) {
-            cameraProbeAttempts++;
-            handler.removeCallbacks(cameraProbeRunnable);
-            handler.postDelayed(cameraProbeRunnable, 500);
-        } else if (!ids.isEmpty() || legacy) {
-            cameraProbeAttempts = 0;
-            handler.removeCallbacks(cameraProbeRunnable);
-        }
+        Log.i(TAG, "Camera availability count=" + availableCameras.size());
         if (lockView != null) {
             lockView.setFaceFocusPreferred(hasAvailableCamera());
         }
@@ -332,9 +307,7 @@ public final class LockActivity extends Activity implements LockView.Host {
                         }
                         synchronized (availableCameras) {
                             availableCameras.add(cameraId);
-                            cameraProbeAttempts = 0;
                         }
-                        handler.removeCallbacks(cameraProbeRunnable);
                         if (lockView != null) {
                             lockView.setFaceFocusPreferred(hasAvailableCamera());
                         }
