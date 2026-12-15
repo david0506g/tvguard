@@ -187,6 +187,60 @@ X-Device-Id: tv-...
 
 删除该设备及其授权/停用/时段/统计记录；在线电视会收到 `unbound` 消息并清空本地远程凭据。
 
+### 绑定记录与统计
+
+每次扫码/输入绑定码成功时，写入 `device_bind_events` 表：
+
+```text
+event_id, device_id, openid, ip, source, bound_at
+```
+
+`source` 为 `bind` 或 `backfill`；升级时会把当前已绑定设备回填一条 `backfill` 记录（该项没有历史 IP，IP 为空）。统计视图为 `device_bind_stats`，按北京时间 `Asia/Shanghai` 聚合每天的人数、IP 数、设备数和绑定数。
+
+查询接口需要管理员令牌：
+
+```http
+GET /api/admin/bind-stats?from=2026-12-01&to=2026-12-31&groupBy=day
+Authorization: Bearer <ADMIN_TOKEN>
+```
+
+- `ADMIN_TOKEN` 在 `.env` 中配置；未配置时接口返回 503。
+- `from` / `to` 支持 `YYYY-MM-DD`（按北京时间处理）或毫秒时间戳；不传则统计全部。
+- `groupBy` 支持 `day`、`month`、`none`，默认 `day`。
+- `summary` 中：`bindings` 是绑定成功次数，`users` 是去重人数，`devices` 是去重设备数，`ips` 是去重 IP 数；`currentBoundUsers` / `currentBoundDevices` 是当前仍绑定的人数和设备数。
+- 统计接口只返回聚合数字，不返回 openid 和 IP 原文。
+
+示例：
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://127.0.0.1:3000/api/admin/bind-stats?from=2026-12-01&to=2026-12-31&groupBy=day"
+```
+
+### 公开统计
+
+个人网站首页等公开页面可调用只读接口，无需管理员令牌：
+
+```http
+GET /api/public/stats
+```
+
+返回当前和累计的匿名聚合数字：
+
+```json
+{
+  "ok": true,
+  "currentUsers": 1,
+  "currentDevices": 1,
+  "totalUsers": 1,
+  "totalDevices": 1,
+  "totalBindings": 1,
+  "updatedAt": 1797301197100
+}
+```
+
+`currentUsers` / `currentDevices` 是当前仍绑定的去重人数和设备数；`totalUsers` / `totalDevices` / `totalBindings` 是历史绑定记录的去重人数、去重设备数和绑定成功次数。接口不返回 IP、openid、时间明细或管理员统计。
+
 ### 授权
 
 `POST /api/devices/{deviceId}/grant`
