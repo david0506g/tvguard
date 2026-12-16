@@ -30,6 +30,8 @@ final class InstallerModel: ObservableObject {
     private let packageName = "com.muyang.tvguard"
     private let notificationListener = "com.muyang.tvguard/com.muyang.tvguard.revival.RevivalListener"
     private let accessibilityService = "com.muyang.tvguard/com.muyang.tvguard.LockAccessibilityService"
+    // Keep our adb server separate from Android Studio / other stale servers.
+    private let adbServerPort = "5038"
 
     // MARK: - Public actions
 
@@ -456,10 +458,17 @@ final class InstallerModel: ObservableObject {
     /// the installer's pipe, macOS kills it after the client exits (SIGPIPE),
     /// which makes the device disappear before install starts.
     private func startADBServer() -> Bool {
+        // Always replace our own server; a stale server can report "No route to host"
+        // even when the TV is reachable and the phone installer works.
+        _ = runDetachedADB(["kill-server"])
+        return runDetachedADB(["start-server"])
+    }
+
+    private func runDetachedADB(_ arguments: [String]) -> Bool {
         guard let adb = preparedADBURL ?? bundledADBURL else { return false }
         let task = Process()
         task.executableURL = adb
-        task.arguments = ["start-server"]
+        task.arguments = ["-P", adbServerPort] + arguments
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
         task.standardInput = FileHandle.nullDevice
@@ -481,7 +490,7 @@ final class InstallerModel: ObservableObject {
         guard let adb = preparedADBURL ?? bundledADBURL else { return (-1, "内置 adb 不存在") }
         let task = Process()
         task.executableURL = adb
-        task.arguments = arguments
+        task.arguments = ["-P", adbServerPort] + arguments
         let pipe = Pipe()
         task.standardOutput = pipe
         task.standardError = pipe
