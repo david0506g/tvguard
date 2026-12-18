@@ -39,6 +39,7 @@ public final class PinPadView extends View {
     private final Typeface regular = Typeface.create("sans-serif", Typeface.NORMAL);
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private final Typeface bold = Typeface.create("sans-serif", Typeface.BOLD);
+    private final String versionText;
 
     private final StringBuilder pin = new StringBuilder();
     private final RectF[] cells = new RectF[12];
@@ -68,6 +69,13 @@ public final class PinPadView extends View {
     public PinPadView(Context context, Listener listener) {
         super(context);
         this.listener = listener;
+        String version = "";
+        try {
+            version = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
+        versionText = "TV GUARD  v" + (version == null || version.isEmpty() ? "?" : version);
         setFocusable(true);
         setFocusableInTouchMode(true);
         setClickable(true);
@@ -351,7 +359,7 @@ public final class PinPadView extends View {
         if (allowCancel) {
             text(canvas, "返回键取消", 1824, 72, 15, 0xff74899e, regular, Paint.Align.RIGHT);
         }
-        text(canvas, "TV GUARD  v2.1.4", 96, 1038, 13, 0xff53687d, regular, Paint.Align.LEFT, 1.2f);
+        text(canvas, versionText, 96, 1038, 13, 0xff53687d, regular, Paint.Align.LEFT, 1.2f);
     }
 
     private void drawDots(Canvas canvas) {

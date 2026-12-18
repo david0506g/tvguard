@@ -1,17 +1,27 @@
-# 护苗屏锁 TVGuard 2.1.15
+# 护苗屏锁 TVGuard 2.1.16
 
 面向小米电视（HyperOS 3 / 4）的开机锁与家庭策略。**只有一个 APK**：本地功能离线可用；远程授权是可选模块，绑定微信小程序后才启用。
 
 - 包名：`com.muyang.tvguard`
-- 版本：`2.1.15 (29)`
+- 版本：`2.1.16 (30)`
 - 最低系统：Android 7.0（API 24）
 - 目标系统：Android 15（API 35）
-- APK：`android/dist/TVGuard-2.1.15.apk`
-- APK SHA-256：`dbcb22c82f8f1f423edf09620a96739d50b5b69f487dd6012f7f8c800b09f517`
-- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.15)
+- APK：`android/dist/TVGuard-2.1.16.apk`
+- APK SHA-256：`04e62d47a034c0a22e01a309a4b7f91a89f13aa5c92dc6a0234ba5f3b15d9cda`
+- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.16)
 - 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
 > **本仓库只提交占位符，不包含可用的远程域名、密钥或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
+
+## 运行截图
+
+### 电视端
+
+![电视端管理员验证](docs/screenshots/tv-admin-verification.png)
+
+运行环境：小米电视 MiTV-MFTR0（Android 15 / HyperOS），1920×1080。截图通过 ADB 直接获取。
+
+> 小程序截图待补充。
 
 ## 首次配置（必须）
 
@@ -88,7 +98,7 @@ docs/         架构、测试、推广文档
 
 ```bash
 adb connect 电视IP:5555
-adb install -r android/dist/TVGuard-2.1.4.apk
+adb install -r android/dist/TVGuard-2.1.16.apk
 ```
 
 或使用图形安装助手（内置 adb，在线下载最新 APK，输入电视 IP 即可）：
@@ -243,7 +253,7 @@ TVGUARD_KEYSTORE_PASSWORD_FILE=/path/to/TVlock/android/release/keystore-password
 输出：
 
 ```text
-android/dist/TVGuard-2.1.4.apk
+android/dist/TVGuard-2.1.16.apk
 ```
 
 ## 已验证
