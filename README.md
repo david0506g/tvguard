@@ -23,7 +23,9 @@
 
 运行环境：小米电视 MiTV-MFTR0（Android 14 / HyperOS），1920×1080。截图通过 ADB 直接获取。
 
-> 小程序截图待补充。
+### 小程序端
+
+![小程序首页](docs/screenshots/miniprogram-home.jpg)
 
 ## 首次配置（必须）
 
