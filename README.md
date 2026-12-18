@@ -19,7 +19,9 @@
 
 ![电视端管理员验证](docs/screenshots/tv-admin-verification.png)
 
-运行环境：小米电视 MiTV-MFTR0（Android 15 / HyperOS），1920×1080。截图通过 ADB 直接获取。
+![电视端设置页](docs/screenshots/tv-settings.png)
+
+运行环境：小米电视 MiTV-MFTR0（Android 14 / HyperOS），1920×1080。截图通过 ADB 直接获取。
 
 > 小程序截图待补充。
 
