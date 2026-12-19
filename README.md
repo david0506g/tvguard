@@ -8,7 +8,7 @@
 - 目标系统：Android 15（API 35）
 - APK：`android/dist/TVGuard-2.1.16.apk`
 - APK SHA-256：`04e62d47a034c0a22e01a309a4b7f91a89f13aa5c92dc6a0234ba5f3b15d9cda`
-- 下载：[Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.16)
+- 下载：[GitHub Releases](https://github.com/david0506g/tvguard/releases/tag/v2.1.16) · [Gitee Releases](https://gitee.com/david0506/tvguard/releases/tag/v2.1.16)
 - 签名：`android/release/tvguard-release.jks`，本地自签名证书 `CN=TVGuard`；证书 SHA-256 `6f1ec914ec1f34734453c052991403bc976789f63942d6aa9f2ffe8c61b2300c`。
 
 > **本仓库只提交占位符，不包含可用的远程域名、密钥或签名材料。** 直接 clone 后必须先完成下面的「首次配置（必须）」；未配置时不会向作者的服务发请求。
