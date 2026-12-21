@@ -36,6 +36,13 @@ Page({
     });
     const sdk = String((wx.getSystemInfoSync() || {}).SDKVersion || '0');
     this.setData({ rewardAvailable: compareVersion(sdk, '3.17.5') >= 0 });
+    if (typeof wx.onNetworkStatusChange === 'function') {
+      wx.onNetworkStatusChange(() => {
+        if (this.data.devices && this.data.devices.length) {
+          this.refreshScreenshotAvailability();
+        }
+      });
+    }
   },
 
   onUnload() {
@@ -140,7 +147,16 @@ Page({
           history,
           historyTotalText: formatDurationMs(historyTotal)
         } : null;
-        return decorateDevice({ ...d, name: d.name || '电视', displayName: d.name || '电视', activeGrant, pause, usage }, null);
+        return decorateDevice({
+          ...d,
+          name: d.name || '电视',
+          displayName: d.name || '电视',
+          activeGrant,
+          pause,
+          usage,
+          screenshotAvailable: false,
+          screenshotHint: '正在检查电视连接…'
+        }, null);
       });
       let selectedDeviceIndex = 0;
       if (devices.length) {
@@ -153,6 +169,7 @@ Page({
         }
       }
       this.setData({ devices, message: '', selectedDeviceIndex });
+      this.refreshScreenshotAvailability();
       this.loadWindowsForSelected();
     } catch (e) {
       this.setData({ message: e.message || '加载设备失败，请手动重试' });
@@ -355,6 +372,104 @@ Page({
     });
   },
 
+
+
+  refreshScreenshotAvailability() {
+    const devices = this.data.devices || [];
+    if (!devices.length) return;
+    const token = (this._screenshotCheckToken = (this._screenshotCheckToken || 0) + 1);
+    const proceed = (networkType) => {
+      if (token !== this._screenshotCheckToken) return;
+      this.checkScreenshotAvailability(networkType, token);
+    };
+    try {
+      wx.getNetworkType({
+        success: (res) => proceed(String((res && res.networkType) || 'unknown')),
+        fail: () => proceed('unknown')
+      });
+    } catch (err) {
+      proceed('unknown');
+    }
+  },
+
+  async checkScreenshotAvailability(networkType, token) {
+    const devices = this.data.devices || [];
+    const results = {};
+    for (const device of devices) {
+      const id = device.deviceId;
+      const nonWifi = ['2g', '3g', '4g', '5g', 'none'].includes(networkType);
+      const ips = Array.isArray(device.lanIps) ? device.lanIps.filter(Boolean) : [];
+      if (nonWifi) {
+        results[id] = { screenshotAvailable: false, screenshotHint: '请将手机连接到与电视相同的 Wi-Fi' };
+        continue;
+      }
+      if (!ips.length || !Number(device.lanPort)) {
+        results[id] = { screenshotAvailable: false, screenshotHint: '电视暂未上报局域网地址，请确认电视在线' };
+        continue;
+      }
+      const reachable = await this.probeDeviceLans(device);
+      results[id] = reachable
+        ? { screenshotAvailable: true, screenshotHint: '' }
+        : { screenshotAvailable: false, screenshotHint: '无法连接电视，请确认手机和电视在同一个 Wi-Fi' };
+    }
+    if (token !== this._screenshotCheckToken) return;
+    const current = (this.data.devices || []).map((device) => ({
+      ...device,
+      ...(results[device.deviceId] || {
+        screenshotAvailable: false,
+        screenshotHint: '正在检查电视连接…'
+      })
+    }));
+    this.setData({ devices: current });
+  },
+
+  probeDeviceLans(device) {
+    if (typeof wx.createTCPSocket !== 'function') {
+      return Promise.resolve(true);
+    }
+    const ips = Array.isArray(device.lanIps) ? device.lanIps.filter(Boolean) : [];
+    const port = Number(device.lanPort) || 8765;
+    return new Promise((resolve) => {
+      let index = 0;
+      const tryNext = () => {
+        if (index >= ips.length) {
+          resolve(false);
+          return;
+        }
+        const ip = ips[index];
+        index += 1;
+        let socket = null;
+        let done = false;
+        let timer = null;
+        const finish = (ok) => {
+          if (done) return;
+          done = true;
+          if (timer) clearTimeout(timer);
+          if (socket) {
+            try { socket.close(); } catch (err) {}
+          }
+          if (ok) resolve(true);
+          else tryNext();
+        };
+        try {
+          socket = wx.createTCPSocket();
+        } catch (err) {
+          resolve(false);
+          return;
+        }
+        socket.onConnect(() => finish(true));
+        socket.onError(() => finish(false));
+        socket.onClose(() => finish(false));
+        timer = setTimeout(() => finish(false), 1200);
+        try {
+          socket.connect({ address: ip, port });
+        } catch (err) {
+          finish(false);
+        }
+      };
+      tryNext();
+    });
+  },
 
   captureScreen(e) {
     const deviceId = e.currentTarget.dataset.id;

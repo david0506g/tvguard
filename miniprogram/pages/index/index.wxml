@@ -104,7 +104,8 @@
                 bindtap="grantDevice">临时允许</button>
       </view>
       <button class="btn screenshot-row" data-id="{{item.deviceId}}"
-              bindtap="captureScreen">电视截屏</button>
+              disabled="{{!item.screenshotAvailable}}" bindtap="captureScreen">电视截屏</button>
+      <view wx:if="{{item.screenshotHint}}" class="screenshot-hint">{{item.screenshotHint}}</view>
     </view>
   </view>
 
