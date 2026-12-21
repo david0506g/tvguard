@@ -399,8 +399,9 @@ page {
   margin-top: 0;
 }
 .screenshot-share {
-  background: #1b3550;
-  color: #dbe8f5;
+  background: #e9b96b;
+  color: #172231;
+  font-weight: 600;
 }
 .unpause {
   color: #ffd28a;
