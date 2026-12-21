@@ -1,7 +1,7 @@
 services:
   tvguard:
     build: .
-    image: tvguard-cloud:2.1.5
+    image: tvguard-cloud:2.1.6
     container_name: tvguard
     restart: unless-stopped
     env_file:

@@ -336,6 +336,40 @@ page {
   background: #70d7a1;
   color: #10231a;
 }
+.btn.screenshot {
+  background: #1b3550;
+  color: #dbe8f5;
+}
+.screenshot-sheet {
+  max-height: 88vh;
+  overflow: auto;
+}
+.screenshot-state {
+  color: #8ea3b8;
+  font-size: 26rpx;
+  text-align: center;
+  padding: 60rpx 0;
+}
+.screenshot-error {
+  color: #ff9b8b;
+  font-size: 26rpx;
+  line-height: 1.7;
+  text-align: center;
+  padding: 40rpx 0;
+}
+.screenshot-image {
+  display: block;
+  width: 100%;
+  margin-top: 16rpx;
+  border-radius: 12rpx;
+  background: #07111f;
+}
+.screenshot-tip {
+  color: #7f95aa;
+  font-size: 22rpx;
+  text-align: center;
+  margin-top: 14rpx;
+}
 .unpause {
   color: #ffd28a;
   margin-left: 16rpx;

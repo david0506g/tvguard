@@ -241,6 +241,22 @@ GET /api/public/stats
 
 `currentUsers` / `currentDevices` 是当前仍绑定的去重人数和设备数；`totalUsers` / `totalDevices` / `totalBindings` 是历史绑定记录的去重人数、去重设备数和绑定成功次数。接口不返回 IP、openid、时间明细或管理员统计。
 
+### 电视局域网地址
+
+电视端启动后通过设备鉴权接口上报内网地址，供小程序局域网直连截图使用：
+
+```http
+POST /api/device/network
+Authorization: Bearer <deviceToken>
+X-Device-Id: tv-...
+```
+
+```json
+{"lanIps":["192.168.2.117"],"lanPort":8765}
+```
+
+`GET /api/devices` 会向绑定账号返回 `lanIps`、`lanPort`、`lanUpdatedAt`。截图图片不经过云端；电视端本地 WebSocket 会用小程序的现有 session token 调用 `GET /api/devices` 校验设备归属。
+
 ### 授权
 
 `POST /api/devices/{deviceId}/grant`

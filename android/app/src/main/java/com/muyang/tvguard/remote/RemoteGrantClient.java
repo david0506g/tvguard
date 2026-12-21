@@ -141,6 +141,7 @@ public final class RemoteGrantClient {
                         auth.put("deviceId", Store.getDeviceId(appContext));
                         auth.put("token", Store.getRemoteLinkToken(appContext));
                         send(auth.toString());
+                        LocalScreenshotServer.refreshNetwork(appContext);
                     } catch (Exception e) {
                         lastError = "发送认证失败";
                         Log.w(TAG, "Auth send failed", e);

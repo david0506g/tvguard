@@ -21,7 +21,11 @@ Page({
     supportOpen: false,
     bindPanelOpen: false,
     supportEmail: SUPPORT_EMAIL,
-    rewardAvailable: false
+    rewardAvailable: false,
+    screenshotOpen: false,
+    screenshotLoading: false,
+    screenshotPath: '',
+    screenshotError: ''
   },
 
   onLoad() {
@@ -32,6 +36,19 @@ Page({
     });
     const sdk = String((wx.getSystemInfoSync() || {}).SDKVersion || '0');
     this.setData({ rewardAvailable: compareVersion(sdk, '3.17.5') >= 0 });
+  },
+
+  onUnload() {
+    const req = this._captureRequest;
+    if (req) {
+      req.finished = true;
+      if (req.timer) clearTimeout(req.timer);
+      if (req.socket) {
+        try { req.socket.close(); } catch (err) {}
+      }
+    }
+    this._captureRequest = null;
+    this._captureBusy = false;
   },
 
   onShow() {
@@ -335,6 +352,201 @@ Page({
           wx.showToast({ title: e.message || '解除失败', icon: 'none' });
         }
       }
+    });
+  },
+
+
+  captureScreen(e) {
+    const deviceId = e.currentTarget.dataset.id;
+    if (this._captureBusy) return;
+    let device = (this.data.devices || []).find((d) => d.deviceId === deviceId);
+    if (!device) {
+      wx.showToast({ title: '未找到电视设备', icon: 'none' });
+      return;
+    }
+    this._captureBusy = true;
+    this.setData({
+      screenshotOpen: true,
+      screenshotLoading: true,
+      screenshotPath: '',
+      screenshotError: ''
+    });
+    (async () => {
+      try {
+        if (!Array.isArray(device.lanIps) || !device.lanIps.length) {
+          await this.loadDevices();
+          device = (this.data.devices || []).find((d) => d.deviceId === deviceId) || device;
+        }
+        const ips = Array.isArray(device.lanIps) ? device.lanIps.filter(Boolean) : [];
+        const port = Number(device.lanPort) || 8765;
+        if (!ips.length) {
+          this.finishCaptureError('电视暂未上报局域网地址。请确认电视在线，并让手机和电视连接同一个 Wi-Fi。');
+          return;
+        }
+        const token = await app.ensureToken();
+        const requestId = `shot-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        this._captureRequest = {
+          deviceId,
+          token,
+          ips,
+          port,
+          index: 0,
+          requestId,
+          socket: null,
+          timer: null,
+          finished: false
+        };
+        this.connectCaptureSocket();
+      } catch (err) {
+        this.finishCaptureError((err && err.message) || '无法发起电视截屏');
+      }
+    })();
+  },
+
+  connectCaptureSocket() {
+    const req = this._captureRequest;
+    if (!req || req.finished) return;
+    const ip = req.ips[req.index];
+    if (!ip) {
+      this.finishCaptureError('无法连接电视，请确认手机和电视在同一个 Wi-Fi。');
+      return;
+    }
+    if (req.timer) {
+      clearTimeout(req.timer);
+      req.timer = null;
+    }
+    let task;
+    try {
+      task = wx.connectSocket({
+        url: `ws://${ip}:${req.port}`,
+        header: { Authorization: `Bearer ${req.token}` },
+        timeout: 8000
+      });
+    } catch (err) {
+      this.handleCaptureSocketFailure(task, req);
+      return;
+    }
+    req.socket = task;
+    task.onOpen(() => {
+      // TV sends {"type":"ready"} only after validating the existing session token.
+    });
+    task.onMessage((res) => {
+      if (req.finished || req.socket !== task) return;
+      let data;
+      try {
+        data = JSON.parse(res.data);
+      } catch (err) {
+        return;
+      }
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'ready') {
+        try {
+          task.send({ data: JSON.stringify({ type: 'screenshot', requestId: req.requestId }) });
+        } catch (err) {
+          this.handleCaptureSocketFailure(task, req);
+        }
+        return;
+      }
+      if (data.type === 'screenshot') {
+        this.finishCaptureImage(data);
+        return;
+      }
+      if (data.type === 'error') {
+        this.finishCaptureError(data.error || '电视截屏失败');
+      }
+    });
+    task.onError(() => this.handleCaptureSocketFailure(task, req));
+    task.onClose(() => this.handleCaptureSocketFailure(task, req));
+    req.timer = setTimeout(() => {
+      if (req.finished) return;
+      this.finishCaptureError('电视截屏超时，请确认手机和电视在同一个 Wi-Fi。');
+    }, 15000);
+  },
+
+  handleCaptureSocketFailure(task, req) {
+    if (!req || req.finished || (task && req.socket !== task)) return;
+    if (req.timer) {
+      clearTimeout(req.timer);
+      req.timer = null;
+    }
+    req.socket = null;
+    if (req.index + 1 < req.ips.length) {
+      req.index += 1;
+      this.connectCaptureSocket();
+      return;
+    }
+    this.finishCaptureError('无法连接电视，请确认手机和电视在同一个 Wi-Fi，且电视端 App 正在运行。');
+  },
+
+  finishCaptureImage(data) {
+    const req = this._captureRequest;
+    if (req && req.finished) return;
+    if (req) {
+      req.finished = true;
+      if (req.timer) clearTimeout(req.timer);
+      if (req.socket) {
+        try { req.socket.close(); } catch (err) {}
+      }
+    }
+    this._captureRequest = null;
+    this._captureBusy = false;
+    if (!data.data) {
+      this.finishCaptureError('电视返回了空截图');
+      return;
+    }
+    const path = `${wx.env.USER_DATA_PATH}/tvguard-screenshot-${Date.now()}.jpg`;
+    wx.getFileSystemManager().writeFile({
+      filePath: path,
+      data: data.data,
+      encoding: 'base64',
+      success: () => {
+        const old = this.data.screenshotPath;
+        if (old && old !== path) {
+          wx.getFileSystemManager().unlink({ filePath: old, fail: () => {} });
+        }
+        this.setData({
+          screenshotPath: path,
+          screenshotLoading: false,
+          screenshotError: ''
+        });
+      },
+      fail: () => this.finishCaptureError('保存电视截图失败')
+    });
+  },
+
+  finishCaptureError(message) {
+    const req = this._captureRequest;
+    if (req) {
+      req.finished = true;
+      if (req.timer) clearTimeout(req.timer);
+      if (req.socket) {
+        try { req.socket.close(); } catch (err) {}
+      }
+    }
+    this._captureRequest = null;
+    this._captureBusy = false;
+    this.setData({
+      screenshotLoading: false,
+      screenshotError: message || '电视截屏失败'
+    });
+  },
+
+  closeScreenshot() {
+    const req = this._captureRequest;
+    if (req) {
+      req.finished = true;
+      if (req.timer) clearTimeout(req.timer);
+      if (req.socket) {
+        try { req.socket.close(); } catch (err) {}
+      }
+    }
+    this._captureRequest = null;
+    this._captureBusy = false;
+    this.setData({
+      screenshotOpen: false,
+      screenshotLoading: false,
+      screenshotPath: '',
+      screenshotError: ''
     });
   },
 

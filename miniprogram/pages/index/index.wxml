@@ -102,6 +102,8 @@
                 bindtap="pauseDevice">临时禁止</button>
         <button class="btn allow" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="grantDevice">临时允许</button>
+        <button class="btn screenshot" size="mini" data-id="{{item.deviceId}}"
+                bindtap="captureScreen">截屏</button>
       </view>
     </view>
   </view>
@@ -109,6 +111,20 @@
   <view class="support-entry" bindtap="openSupport">
     <text class="support-entry-title">邮件与支持</text>
     <text class="support-entry-arrow">›</text>
+  </view>
+
+  <view wx:if="{{screenshotOpen}}" class="sheet-mask" bindtap="closeScreenshot" catchtouchmove="noop">
+    <view class="sheet screenshot-sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view class="sheet-title">电视截屏</view>
+        <view class="sheet-close" bindtap="closeScreenshot">×</view>
+      </view>
+      <view wx:if="{{screenshotLoading}}" class="screenshot-state">正在截取电视画面…</view>
+      <image wx:elif="{{screenshotPath}}" class="screenshot-image" src="{{screenshotPath}}" mode="widthFix" />
+      <view wx:elif="{{screenshotError}}" class="screenshot-error">{{screenshotError}}</view>
+      <view wx:if="{{screenshotPath}}" class="screenshot-tip">截图不经过云端，只显示在当前页面。</view>
+    </view>
   </view>
 
   <view wx:if="{{supportOpen}}" class="sheet-mask" bindtap="closeSupport" catchtouchmove="noop">
