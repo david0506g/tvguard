@@ -31,6 +31,30 @@ page {
 .btn.secondary { background: #1b3550; color: #dbe8f5; }
 .row { display: flex; align-items: center; justify-content: space-between; }
 .device-name { font-size: 32rpx; font-weight: 600; }
+.device-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.device-head .device-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screenshot-inline {
+  flex: 0 0 auto;
+  color: #e9b96b;
+  font-size: 22rpx;
+  line-height: 44rpx;
+  padding: 0 16rpx;
+  border: 1rpx solid rgba(233, 185, 107, 0.38);
+  border-radius: 10rpx;
+  background: rgba(233, 185, 107, 0.06);
+}
+.screenshot-inline-hover { background: rgba(233, 185, 107, 0.16); }
 .badge { color: #70d7a1; font-size: 24rpx; }
 .badge.off { color: #8ea3b8; }
 .device-meta {
@@ -335,10 +359,6 @@ page {
 .btn.allow {
   background: #70d7a1;
   color: #10231a;
-}
-.btn.screenshot {
-  background: #1b3550;
-  color: #dbe8f5;
 }
 .screenshot-sheet {
   max-height: 88vh;
