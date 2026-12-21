@@ -126,8 +126,7 @@
       <view wx:elif="{{screenshotError}}" class="screenshot-error">{{screenshotError}}</view>
       <view wx:if="{{screenshotPath}}" class="screenshot-tip">截图不经过云端。HDR/杜比画面颜色可能与实际电视画面不同。</view>
       <view wx:if="{{screenshotPath}}" class="screenshot-actions">
-        <button class="btn screenshot-save" bindtap="saveScreenshot">保存到相册</button>
-        <button class="btn screenshot-share" bindtap="shareScreenshot">分享给朋友</button>
+        <button class="btn screenshot-share" bindtap="shareScreenshot">发送给朋友 / 朋友圈</button>
       </view>
     </view>
   </view>

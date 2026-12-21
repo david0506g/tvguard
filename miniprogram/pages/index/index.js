@@ -647,32 +647,6 @@ Page({
   },
 
 
-  saveScreenshot() {
-    const path = this.data.screenshotPath;
-    if (!path) return;
-    wx.saveImageToPhotosAlbum({
-      filePath: path,
-      success: () => {
-        wx.showToast({ title: '已保存到相册', icon: 'success' });
-      },
-      fail: (err) => {
-        const message = String((err && err.errMsg) || '');
-        if (/auth|authorize|permission/i.test(message)) {
-          wx.showModal({
-            title: '需要相册权限',
-            content: '请允许「护苗屏锁」保存图片到相册。',
-            confirmText: '去设置',
-            success: (res) => {
-              if (res.confirm) wx.openSetting();
-            }
-          });
-        } else if (!/cancel/i.test(message)) {
-          wx.showToast({ title: '保存失败，请重试', icon: 'none' });
-        }
-      }
-    });
-  },
-
   shareScreenshot() {
     const path = this.data.screenshotPath;
     if (!path) return;

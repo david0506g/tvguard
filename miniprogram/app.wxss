@@ -398,10 +398,6 @@ page {
   flex: 1;
   margin-top: 0;
 }
-.screenshot-save {
-  background: #e9b96b;
-  color: #172231;
-}
 .screenshot-share {
   background: #1b3550;
   color: #dbe8f5;
