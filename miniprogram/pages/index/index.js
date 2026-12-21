@@ -531,6 +531,50 @@ Page({
     });
   },
 
+
+  saveScreenshot() {
+    const path = this.data.screenshotPath;
+    if (!path) return;
+    wx.saveImageToPhotosAlbum({
+      filePath: path,
+      success: () => {
+        wx.showToast({ title: '已保存到相册', icon: 'success' });
+      },
+      fail: (err) => {
+        const message = String((err && err.errMsg) || '');
+        if (/auth|authorize|permission/i.test(message)) {
+          wx.showModal({
+            title: '需要相册权限',
+            content: '请允许「护苗屏锁」保存图片到相册。',
+            confirmText: '去设置',
+            success: (res) => {
+              if (res.confirm) wx.openSetting();
+            }
+          });
+        } else if (!/cancel/i.test(message)) {
+          wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+        }
+      }
+    });
+  },
+
+  shareScreenshot() {
+    const path = this.data.screenshotPath;
+    if (!path) return;
+    if (typeof wx.showShareImageMenu !== 'function') {
+      wx.showToast({ title: '微信版本过低，请先保存到相册', icon: 'none' });
+      return;
+    }
+    wx.showShareImageMenu({
+      path,
+      fail: (err) => {
+        if (!/cancel/i.test(String((err && err.errMsg) || ''))) {
+          wx.showToast({ title: '分享失败，请重试', icon: 'none' });
+        }
+      }
+    });
+  },
+
   closeScreenshot() {
     const req = this._captureRequest;
     if (req) {
