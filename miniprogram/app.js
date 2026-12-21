@@ -31,9 +31,15 @@ App({
     }
   },
 
+  onShow() {
+    this.checkUpdate();
+  },
+
   checkUpdate() {
+    if (this._updateManager) return;
     if (typeof wx.getUpdateManager !== 'function') return;
     const manager = wx.getUpdateManager();
+    this._updateManager = manager;
     manager.onUpdateReady(() => {
       wx.showModal({
         title: '发现新版本',
