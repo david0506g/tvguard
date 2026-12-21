@@ -14,6 +14,7 @@ App({
   },
 
   onLaunch() {
+    this.checkUpdate();
     const configured = !!String(config.apiBase || '').trim();
     this.globalData.cloudConfigured = configured;
     if (!configured) {
@@ -28,6 +29,22 @@ App({
     } else {
       this.clearAuth();
     }
+  },
+
+  checkUpdate() {
+    if (typeof wx.getUpdateManager !== 'function') return;
+    const manager = wx.getUpdateManager();
+    manager.onUpdateReady(() => {
+      wx.showModal({
+        title: '发现新版本',
+        content: '新版本已准备好，立即重启后生效。',
+        confirmText: '立即更新',
+        cancelText: '稍后',
+        success: (res) => {
+          if (res.confirm) manager.applyUpdate();
+        }
+      });
+    });
   },
 
   ensureToken() {
