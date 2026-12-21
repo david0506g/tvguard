@@ -651,7 +651,7 @@ Page({
     const path = this.data.screenshotPath;
     if (!path) return;
     if (typeof wx.showShareImageMenu !== 'function') {
-      wx.showToast({ title: '微信版本过低，请先保存到相册', icon: 'none' });
+      wx.showToast({ title: '微信版本过低，请升级后再分享图片', icon: 'none' });
       return;
     }
     wx.showShareImageMenu({
