@@ -96,6 +96,9 @@ public final class LockAccessibilityService extends AccessibilityService {
                                     buffer = result.getHardwareBuffer();
                                     ColorSpace colorSpace = result.getColorSpace();
                                     wrapped = Bitmap.wrapHardwareBuffer(buffer, colorSpace);
+                                    Log.i(TAG, "Accessibility screenshot bufferFormat=" + buffer.getFormat()
+                                            + " colorSpace=" + colorSpace
+                                            + " bitmapConfig=" + (wrapped == null ? "null" : wrapped.getConfig()));
                                     if (wrapped == null) throw new IllegalStateException("空截图");
                                     copy = wrapped.copy(Bitmap.Config.ARGB_8888, false);
                                     if (copy == null) throw new IllegalStateException("截图转换失败");
