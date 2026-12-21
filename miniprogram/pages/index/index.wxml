@@ -103,12 +103,32 @@
         <button class="btn allow" size="mini" data-id="{{item.deviceId}}" data-name="{{item.name}}"
                 bindtap="grantDevice">临时允许</button>
       </view>
+      <button class="btn screenshot-row" data-id="{{item.deviceId}}"
+              disabled="{{!item.screenshotAvailable}}" bindtap="captureScreen">电视截屏</button>
+      <view wx:if="{{item.screenshotHint}}" class="screenshot-hint">{{item.screenshotHint}}</view>
     </view>
   </view>
 
   <view class="support-entry" bindtap="openSupport">
     <text class="support-entry-title">邮件与支持</text>
     <text class="support-entry-arrow">›</text>
+  </view>
+
+  <view wx:if="{{screenshotOpen}}" class="sheet-mask" bindtap="closeScreenshot" catchtouchmove="noop">
+    <view class="sheet screenshot-sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view class="sheet-title">电视截屏</view>
+        <view class="sheet-close" bindtap="closeScreenshot">×</view>
+      </view>
+      <view wx:if="{{screenshotLoading}}" class="screenshot-state">正在截取电视画面…</view>
+      <image wx:elif="{{screenshotPath}}" class="screenshot-image" src="{{screenshotPath}}" mode="widthFix" />
+      <view wx:elif="{{screenshotError}}" class="screenshot-error">{{screenshotError}}</view>
+      <view wx:if="{{screenshotPath}}" class="screenshot-tip">截图不经过云端。HDR/杜比画面颜色可能与实际电视画面不同。</view>
+      <view wx:if="{{screenshotPath}}" class="screenshot-actions">
+        <button class="btn screenshot-share" bindtap="shareScreenshot">分享给朋友</button>
+      </view>
+    </view>
   </view>
 
   <view wx:if="{{supportOpen}}" class="sheet-mask" bindtap="closeSupport" catchtouchmove="noop">

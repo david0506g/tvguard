@@ -246,6 +246,28 @@ page {
   flex: 1;
   margin-top: 0;
 }
+.screenshot-row {
+  display: block;
+  width: 100%;
+  margin-top: 28rpx;
+  background: #1b3550;
+  color: #e9b96b;
+  border: 1rpx solid rgba(233, 185, 107, 0.38);
+  font-weight: 600;
+}
+.screenshot-row[disabled] {
+  background: #13283c;
+  color: #6d8297;
+  border-color: #2a4056;
+  opacity: 1;
+}
+.screenshot-hint {
+  color: #7f95aa;
+  font-size: 22rpx;
+  line-height: 1.5;
+  text-align: center;
+  margin-top: 12rpx;
+}
 
 .section-head {
   display: flex;
@@ -335,6 +357,55 @@ page {
 .btn.allow {
   background: #70d7a1;
   color: #10231a;
+}
+.screenshot-sheet {
+  max-height: 88vh;
+  overflow: auto;
+}
+.screenshot-state {
+  color: #8ea3b8;
+  font-size: 26rpx;
+  text-align: center;
+  padding: 60rpx 0;
+}
+.screenshot-error {
+  color: #ff9b8b;
+  font-size: 26rpx;
+  line-height: 1.7;
+  text-align: center;
+  padding: 40rpx 0;
+}
+.screenshot-image {
+  display: block;
+  width: 100%;
+  margin-top: 16rpx;
+  border-radius: 12rpx;
+  background: #07111f;
+}
+.screenshot-tip {
+  color: #7f95aa;
+  font-size: 22rpx;
+  text-align: center;
+  margin-top: 14rpx;
+}
+.screenshot-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16rpx;
+  margin-top: 16rpx;
+  padding-bottom: 8rpx;
+}
+.screenshot-actions .btn {
+  flex: 0 0 auto;
+  min-width: 280rpx;
+  margin-top: 0;
+  padding-left: 36rpx;
+  padding-right: 36rpx;
+}
+.screenshot-share {
+  background: #e9b96b;
+  color: #172231;
+  font-weight: 600;
 }
 .unpause {
   color: #ffd28a;

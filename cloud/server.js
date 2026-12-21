@@ -32,7 +32,7 @@ if (!PUBLIC_WSS_URL) {
 }
 
 const pool = mysql.createPool(process.env.SQLITE_URL || 'sqlite:./data/app.db');
-const SERVICE_VERSION = '2.1.5';
+const SERVICE_VERSION = '2.1.6';
 
 const online = new Map(); // deviceId -> Set<WebSocket>
 
@@ -56,6 +56,19 @@ function clientIp(req) {
   let ip = forwarded || String(req.socket.remoteAddress || '').trim();
   if (ip.startsWith('::ffff:')) ip = ip.slice(7);
   return ip.slice(0, 64);
+}
+function normalizeLanIps(value) {
+  if (!Array.isArray(value)) return null;
+  const result = [];
+  for (const item of value) {
+    const ip = String(item || '').trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) continue;
+    const octets = ip.split('.').map(Number);
+    if (octets.some(n => n < 0 || n > 255)) continue;
+    if (ip === '127.0.0.1' || ip.startsWith('0.')) continue;
+    if (!result.includes(ip) && result.length < 8) result.push(ip);
+  }
+  return result;
 }
 function parseTimeParam(value, endOfDay) {
   if (value === null || value === undefined || value === '') return null;
@@ -89,6 +102,9 @@ async function initDb() {
     created_at BIGINT NOT NULL,
     last_seen BIGINT NOT NULL DEFAULT 0,
     entitlement_until BIGINT NOT NULL DEFAULT 0,
+    lan_ips TEXT NOT NULL DEFAULT '',
+    lan_port BIGINT NOT NULL DEFAULT 0,
+    lan_updated_at BIGINT NOT NULL DEFAULT 0,
     KEY idx_bind_code (bind_code),
     KEY idx_openid (openid)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
@@ -172,7 +188,24 @@ async function initDb() {
       COUNT(DISTINCT CASE WHEN ip IS NOT NULL AND ip <> '' THEN ip END) AS ips
     FROM device_bind_events
     GROUP BY day`);
+  await ensureDeviceLanColumns();
   await backfillBindEvents();
+}
+
+async function ensureDeviceLanColumns() {
+  const columns = [
+    ['lan_ips', "TEXT NOT NULL DEFAULT ''"],
+    ['lan_port', 'BIGINT NOT NULL DEFAULT 0'],
+    ['lan_updated_at', 'BIGINT NOT NULL DEFAULT 0']
+  ];
+  for (const [name, definition] of columns) {
+    try {
+      await pool.query(`ALTER TABLE devices ADD COLUMN ${name} ${definition}`);
+    } catch (error) {
+      const message = String(error && error.message || '').toLowerCase();
+      if (!message.includes('duplicate column')) throw error;
+    }
+  }
 }
 
 async function backfillBindEvents() {
@@ -681,6 +714,23 @@ async function handle(req, res) {
     });
   }
 
+  // TV: report local-network WebSocket endpoint for same-LAN screenshots.
+  if (req.method === 'POST' && url.pathname === '/api/device/network') {
+    const device = await authenticateDevice(req);
+    if (!device) return json(res, 401, { error: 'device unauthorized' });
+    const body = await readJson(req);
+    const lanIps = normalizeLanIps(body.lanIps);
+    let lanPort = Number(body.lanPort) || 0;
+    if (!lanIps) return json(res, 400, { error: 'invalid lanIps' });
+    if (!Number.isInteger(lanPort) || lanPort < 1 || lanPort > 65535) {
+      return json(res, 400, { error: 'invalid lanPort' });
+    }
+    await pool.query(
+      'UPDATE devices SET lan_ips=?, lan_port=?, lan_updated_at=? WHERE device_id=?',
+      [JSON.stringify(lanIps), lanPort, now(), device.device_id]);
+    return json(res, 200, { ok: true, lanIps, lanPort });
+  }
+
   // TV: report aggregate usage telemetry (no content, no app names).
   if (req.method === 'POST' && url.pathname === '/api/device/telemetry') {
     const device = await authenticateDevice(req);
@@ -747,7 +797,7 @@ async function handle(req, res) {
     const session = await authenticateSession(req);
     if (!session) return json(res, 401, { error: 'session unauthorized' });
     const [rows] = await pool.query(
-      'SELECT device_id,name,last_seen,entitlement_until,created_at FROM devices WHERE openid=? ORDER BY created_at DESC',
+      'SELECT device_id,name,last_seen,entitlement_until,created_at,lan_ips,lan_port,lan_updated_at FROM devices WHERE openid=? ORDER BY created_at DESC',
       [session.openid]);
     const devices = [];
     for (const row of rows) {
@@ -755,12 +805,21 @@ async function handle(req, res) {
       const usage = await currentUsage(row.device_id);
       const usageHistory = await currentUsageHistory(row.device_id);
       const pause = await currentPause(row.device_id);
+      let lanIps = [];
+      try {
+        const parsed = JSON.parse(row.lan_ips || '[]');
+        if (Array.isArray(parsed)) lanIps = parsed;
+      } catch (ignored) {
+      }
       devices.push({
         deviceId: row.device_id,
         name: row.name,
         online: (online.get(row.device_id) || new Set()).size > 0,
         lastSeen: Number(row.last_seen),
         entitlementUntil: Number(row.entitlement_until),
+        lanIps,
+        lanPort: Number(row.lan_port || 0),
+        lanUpdatedAt: Number(row.lan_updated_at || 0),
         activeGrant: active ? { grantId: active.grantId, endAt: active.endAt } : null,
         usage: usage || null,
         usageHistory,

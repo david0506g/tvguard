@@ -8,6 +8,7 @@ import android.util.Log;
 import com.muyang.tvguard.remote.RemoteGrantManager;
 import com.muyang.tvguard.remote.RemotePauseManager;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -124,6 +125,35 @@ public final class RemoteBindingClient {
         }
     }
 
+    /** Validate a mini-program session against the current TV binding using the existing devices API. */
+    public static boolean sessionOwnsCurrentDevice(Context context, String sessionToken) throws Exception {
+        if (TextUtils.isEmpty(sessionToken)) return false;
+        JSONObject response = requestWithAuth(context, "GET", "/api/devices", null, sessionToken, false);
+        JSONArray devices = response.optJSONArray("devices");
+        String deviceId = Store.getDeviceId(context);
+        if (devices == null || deviceId == null || deviceId.isEmpty()) return false;
+        for (int i = 0; i < devices.length(); i++) {
+            JSONObject device = devices.optJSONObject(i);
+            if (device != null && deviceId.equals(device.optString("deviceId"))) return true;
+        }
+        return false;
+    }
+
+    /** Blocking; call from a worker thread. Report the TV local WebSocket endpoint. */
+    public static void reportLan(Context context, java.util.List<String> lanIps, int lanPort) throws Exception {
+        if (!Store.isRemoteBound(context)) return;
+        JSONObject body = new JSONObject();
+        JSONArray array = new JSONArray();
+        if (lanIps != null) {
+            for (String ip : lanIps) {
+                if (ip != null && !ip.isEmpty()) array.put(ip);
+            }
+        }
+        body.put("lanIps", array);
+        body.put("lanPort", lanPort);
+        request(context, "POST", "/api/device/network", body, true);
+    }
+
     /** Blocking; call from a worker thread. Reports duration only, never content. */
     public static void reportUsage(Context context) throws Exception {
         if (!Store.isRemoteBound(context)) {
@@ -136,6 +166,13 @@ public final class RemoteBindingClient {
 
     private static JSONObject request(Context context, String method, String path,
                                       JSONObject body, boolean deviceAuth) throws Exception {
+        String bearer = deviceAuth ? Store.getRemoteLinkToken(context) : "";
+        return requestWithAuth(context, method, path, body, bearer, deviceAuth);
+    }
+
+    private static JSONObject requestWithAuth(Context context, String method, String path,
+                                              JSONObject body, String bearer,
+                                              boolean deviceAuth) throws Exception {
         String base = RemoteConfig.apiBase(context);
         if (TextUtils.isEmpty(base)) {
             throw new IllegalStateException("未配置远程服务地址");
@@ -148,9 +185,10 @@ public final class RemoteBindingClient {
             connection.setReadTimeout(15_000);
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("User-Agent", "TVGuard/2.0.0");
+            if (!TextUtils.isEmpty(bearer)) {
+                connection.setRequestProperty("Authorization", "Bearer " + bearer);
+            }
             if (deviceAuth) {
-                connection.setRequestProperty("Authorization",
-                        "Bearer " + Store.getRemoteLinkToken(context));
                 connection.setRequestProperty("X-Device-Id", Store.getDeviceId(context));
             }
             if (body != null) {

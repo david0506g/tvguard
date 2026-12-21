@@ -26,6 +26,7 @@ import com.muyang.tvguard.remote.RemoteGrant;
 import com.muyang.tvguard.remote.RemoteGrantClient;
 import com.muyang.tvguard.remote.RemoteGrantManager;
 import com.muyang.tvguard.remote.RemotePauseManager;
+import com.muyang.tvguard.remote.LocalScreenshotServer;
 
 
 /** Keeps the boot lock armed, enforces the local schedule, and re-launches the mask. */
@@ -133,6 +134,7 @@ public final class GuardService extends Service {
                     GuardRepair.ensureAccessibility(GuardService.this);
                 }
                 UsageTracker.tick(GuardService.this);
+                LocalScreenshotServer.refreshNetwork(GuardService.this);
                 if (Store.isRemoteBound(GuardService.this)) {
                     syncRemoteState();
                     if (UsageTracker.isReportDue(GuardService.this)) {
@@ -197,6 +199,7 @@ public final class GuardService extends Service {
         if (Store.isRemoteBound(this)) {
             RemoteGrantClient.start(this);
         }
+        LocalScreenshotServer.start(this);
         if (!Store.isProvisioned(this)) {
             stopSelf();
             return;
@@ -226,6 +229,7 @@ public final class GuardService extends Service {
             if (Store.isRemoteBound(this)) {
                 RemoteGrantClient.start(this);
             }
+            LocalScreenshotServer.start(this);
         }
         String action = intent == null ? null : intent.getAction();
         if (action == null || ACTION_ARM.equals(action)) {
@@ -342,6 +346,7 @@ public final class GuardService extends Service {
     public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         RemoteGrantClient.stop(this);
+        LocalScreenshotServer.stop(this);
         if (telemetryExecutor != null) {
             telemetryExecutor.shutdownNow();
             telemetryExecutor = null;
